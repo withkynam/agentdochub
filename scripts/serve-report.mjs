@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commentsPathFor, load, applyToFile } from './comments-store.mjs';
-import { hubDir, paths, loadHub, hubOp } from './hub-store.mjs';
+import { hubDir, paths, loadHub, hubOp, topKeys } from './hub-store.mjs';
 import { reference } from './hub.mjs';
 import { config } from './config.mjs';
 import { VENDOR, vendorPath } from './viz.mjs';
@@ -77,10 +77,11 @@ export function createServer(reportPath) {
   });
 }
 
-const HUB_OPS = new Set(['icon', 'rename', 'move', 'pin', 'unpin', 'archive', 'unarchive', 'delete', 'restore', 'folder-add', 'folder-rename', 'folder-archive', 'folder-unarchive', 'folder-delete']);
+const HUB_OPS = new Set(['icon', 'rename', 'move', 'pin', 'unpin', 'archive', 'unarchive', 'delete', 'restore', 'folder-add', 'folder-move', 'folder-restore', 'folder-rename', 'folder-archive', 'folder-unarchive', 'folder-delete']);
 
 export function hubView(dir) {
   const h = loadHub(dir);
+  h.top = topKeys(h);
   for (const r of h.reports) {
     r.open = load(path.join(paths(dir).report(r.id), 'comments.json')).threads.filter((t) => t.status === 'open').length;
   }

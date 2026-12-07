@@ -168,9 +168,11 @@ figure.chart,main.doc p>img,.blk-host{position:relative}.blk-c{position:absolute
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{.top,nav.outline,aside.margin,#cbtn{display:none!important}.layout{display:block}.tbl{max-height:none;overflow:visible}}
 .viz-out{width:100%}.viz-on>.v-wide,.viz-on>.v-narrow,.viz-on>.donut,.viz-on>.hscroll,.viz-on>.legend,.viz-on>svg.spark{display:none!important}.viz-out svg{max-width:100%;height:auto}.chart-graph .viz-out,.chart-flow .viz-out,.chart-timeline .viz-out{overflow-x:auto;text-align:center}.vega-embed{width:100%}.vega-embed summary{display:none}
+html.in-hub .top{display:none}html.in-hub nav.outline{top:8px!important}
 </style>
 </head>
 <body>
+<script>try{if(window.top!==window&&window.parent.document.getElementById("hubCmt"))document.documentElement.classList.add("in-hub")}catch(e){}</script>
 <header class="top">
   <button class="btn" id="outlineBtn" aria-controls="outline">Outline</button>
   <div class="t">{{TITLE}}</div>

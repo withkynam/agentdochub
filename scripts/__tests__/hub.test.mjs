@@ -99,3 +99,42 @@ test('CLI add renders, links follow-ups, prints a reference; server: live hub, p
     srv.close();
   }
 });
+
+test('sidebar order: tabs above/below folders, folder reorder, pinned reorder, archive restore', async () => {
+  const { topKeys } = await import('../hub-store.mjs');
+  const h = { folders: [], reports: [], top: [] };
+  for (const [id, folder] of [['a', 'F1'], ['b', 'F1'], ['c', null], ['d', 'F2'], ['e', null]]) applyHub(h, { op: 'add', id, title: id, folder });
+  const f1 = h.folders[0].id, f2 = h.folders[1].id;
+  assert.deepEqual(topKeys(h), [`f:${f1}`, `f:${f2}`, 'r:c', 'r:e']);
+  applyHub(h, { op: 'move', id: 'e', folder: '', before: `f:${f1}` });            // loose tab above the first folder
+  assert.deepEqual(h.top, ['r:e', `f:${f1}`, `f:${f2}`, 'r:c']);
+  applyHub(h, { op: 'move', id: 'a', folder: '', before: 'r:c' });                // out of a folder, between folder and tab
+  assert.deepEqual(h.top, ['r:e', `f:${f1}`, `f:${f2}`, 'r:a', 'r:c']);
+  assert.equal(h.reports.find((r) => r.id === 'a').folder, null);
+  applyHub(h, { op: 'move', id: 'c', folder: f2, before: 'd' });                 // into a folder at a position
+  assert.deepEqual(h.reports.filter((r) => r.folder === f2).map((r) => r.id), ['c', 'd']);
+  assert.ok(!h.top.includes('r:c'));
+  applyHub(h, { op: 'folder-move', id: f2, before: 'r:e' });                     // folder reorder
+  assert.deepEqual(h.top, [`f:${f2}`, 'r:e', `f:${f1}`, 'r:a']);
+  assert.equal(h.folders[0].id, f2);
+  applyHub(h, { op: 'pin', id: 'b' }); applyHub(h, { op: 'move', id: 'd', pinned: true, before: 'b' });
+  assert.deepEqual(h.reports.filter((r) => r.pinned).map((r) => r.id), ['d', 'b']);
+  applyHub(h, { op: 'move', id: 'd', folder: '', before: null });                // dragged out of Pinned = unpinned
+  assert.ok(!h.reports.find((r) => r.id === 'd').pinned);
+  applyHub(h, { op: 'folder-archive', id: f1 }); applyHub(h, { op: 'folder-delete', id: f1 });
+  applyHub(h, { op: 'folder-restore', id: f1 });
+  assert.ok(!h.folders.find((f) => f.id === f1).archived && !h.folders.find((f) => f.id === f1).deleted);
+});
+
+test('hub page: pointer + touch drag, insertion line, Pinned on top, one header row', () => {
+  const html = fs.readFileSync(new URL('../../templates/hub.html', import.meta.url), 'utf8');
+  assert.match(html, /function draggable\(row,kind,id\)/);
+  assert.match(html, /addEventListener\('touchstart'/);
+  assert.match(html, /\.dropline\{/);
+  assert.doesNotMatch(html, /ondragstart/);
+  assert.ok(html.indexOf("el('div','pins')") < html.indexOf("(hub.top||[]).forEach"), 'Pinned is drawn before folders');
+  assert.match(html, /Copy comment reference/);
+  assert.match(html, /id="hubCmt"/);
+  const rep = fs.readFileSync(new URL('../../templates/report.html', import.meta.url), 'utf8');
+  assert.match(rep, /html\.in-hub \.top\{display:none\}/);
+});

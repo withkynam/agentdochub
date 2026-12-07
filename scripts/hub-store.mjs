@@ -45,9 +45,9 @@ export function withLock(lockFile, fn) {
 export function loadHub(dir = hubDir()) {
   try {
     const h = JSON.parse(fs.readFileSync(paths(dir).hub, 'utf8'));
-    return { folders: h.folders || [], reports: h.reports || [] };
+    return { folders: h.folders || [], reports: h.reports || [], top: h.top || [] };
   } catch {
-    return { folders: [], reports: [] };
+    return { folders: [], reports: [], top: [] };
   }
 }
 function saveHub(dir, hub) {
@@ -81,6 +81,25 @@ function placeAfter(h, r, afterId) {
   h.reports.splice(i >= 0 ? i + 1 : h.reports.length, 0, r);
 }
 
+// Top level = folders and loose tabs in one order, as keys "f:<id>" / "r:<id>".
+// Saved in hub.top; items missing from it follow (folders first, then loose tabs) so nothing is ever dropped.
+export function topKeys(h) {
+  const ok = (k) => (k.startsWith('f:') ? h.folders.some((f) => f.id === k.slice(2) && !f.deleted)
+    : h.reports.some((r) => r.id === k.slice(2) && !r.deleted && !h.folders.some((f) => f.id === r.folder && !f.deleted)));
+  const out = [];
+  for (const k of h.top || []) if (ok(k) && !out.includes(k)) out.push(k);
+  for (const f of h.folders) if (ok(`f:${f.id}`) && !out.includes(`f:${f.id}`)) out.push(`f:${f.id}`);
+  for (const r of h.reports) if (ok(`r:${r.id}`) && !out.includes(`r:${r.id}`)) out.push(`r:${r.id}`);
+  return out;
+}
+const keyOf = (b) => (b == null || b === '' ? null : /^[fr]:/.test(b) ? b : `r:${b}`);
+function placeTop(h, key, before) {
+  const t = topKeys(h).filter((k) => k !== key);
+  const i = before ? t.indexOf(keyOf(before)) : -1;
+  t.splice(i >= 0 ? i : t.length, 0, key);
+  h.top = t;
+}
+
 // Pure: apply one op to a hub object.
 export function applyHub(h, op) {
   switch (op && op.op) {
@@ -96,10 +115,22 @@ export function applyHub(h, op) {
     case 'icon': { const r = findR(h, op.id); if (op.icon) r.icon = String(op.icon).slice(0, 8); else delete r.icon; return h; }
     case 'move': {
       const r = findR(h, op.id);
-      r.folder = op.folder === null || op.folder === '' ? null : folderId(h, op.folder, true);
-      if (op.before) {
+      if (op.pinned) { // reorder inside the Pinned section (folder kept); before = a pinned report id or null
+        r.pinned = true;
         h.reports = h.reports.filter((x) => x !== r);
-        const i = h.reports.findIndex((x) => x.id === op.before);
+        const pi = op.before ? h.reports.findIndex((x) => x.id === keyOf(op.before).slice(2)) : -1;
+        h.reports.splice(pi >= 0 ? pi : h.reports.length, 0, r);
+        return h;
+      }
+      delete r.pinned;
+      const was = topKeys(h);
+      r.folder = op.folder === null || op.folder === '' ? null : folderId(h, op.folder, true);
+      if (r.folder === null) { h.top = was; placeTop(h, `r:${r.id}`, op.before); if (op.before && keyOf(op.before).startsWith('f:')) return h; }
+      else h.top = was.filter((k) => k !== `r:${r.id}`);
+      const before = op.before && keyOf(op.before).startsWith('r:') ? keyOf(op.before).slice(2) : null;
+      if (before) {
+        h.reports = h.reports.filter((x) => x !== r);
+        const i = h.reports.findIndex((x) => x.id === before);
         h.reports.splice(i >= 0 ? i : h.reports.length, 0, r);
       } else placeAfter(h, r, null);
       return h;
@@ -111,6 +142,15 @@ export function applyHub(h, op) {
     case 'delete': findR(h, op.id).deleted = true; return h;
     case 'restore': { const r = findR(h, op.id); delete r.deleted; delete r.archived; return h; }
     case 'folder-add': folderId(h, op.name, true); return h;
+    case 'folder-move': {
+      // reorder folders (no nesting): before = a top-level key ("f:<id>" / "r:<id>") or null for the end
+      const f = findF(h, op.id);
+      placeTop(h, `f:${f.id}`, op.before);
+      const order = h.top.filter((k) => k.startsWith('f:')).map((k) => k.slice(2));
+      h.folders.sort((a, b) => (order.indexOf(a.id) + 1 || 1e9) - (order.indexOf(b.id) + 1 || 1e9));
+      return h;
+    }
+    case 'folder-restore': { const f = findF(h, op.id); delete f.deleted; delete f.archived; return h; }
     case 'folder-rename': findF(h, op.id).name = String(op.name); return h;
     case 'folder-archive': findF(h, op.id).archived = true; return h;
     case 'folder-unarchive': delete findF(h, op.id).archived; return h;

@@ -56,7 +56,7 @@ body.autohide #edge{display:block}
 #bar{display:flex;align-items:center;gap:8px;height:44px;padding:0 10px;border-bottom:1px solid var(--bd);background:var(--bg);flex:none}
 #bar .title{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .btn{min-height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);cursor:pointer;font-size:13px;white-space:nowrap}
-.btn:hover{border-color:var(--acc)}
+.btn:hover{border-color:var(--acc)}.hcnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:2px;border-radius:10px;background:var(--facc);color:#fff;font-size:12px;line-height:20px;text-align:center}
 iframe{flex:1;width:100%;border:0;background:var(--bg)}
 #blank{flex:1;display:flex;align-items:center;justify-content:center;color:var(--mut);padding:24px;text-align:center}
 .menu{position:fixed;z-index:60;min-width:190px;background:var(--card);border:1px solid var(--bd);border-radius:10px;box-shadow:var(--shadow);padding:4px}
@@ -67,6 +67,12 @@ iframe{flex:1;width:100%;border:0;background:var(--bg)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:70}
 #toast.on{opacity:1}
 #scrim{display:none}
+#list{position:relative}.dropline{position:absolute;right:8px;height:3px;margin-top:-1px;border-radius:2px;background:var(--facc);pointer-events:none;display:none;z-index:5;box-shadow:0 0 0 2px color-mix(in srgb,var(--facc) 25%,transparent)}
+.dropline::before{content:'';position:absolute;left:-4px;top:-3px;width:9px;height:9px;border-radius:50%;border:2px solid var(--facc);background:var(--bg)}
+.ghost{position:fixed!important;left:0;top:0;z-index:80;pointer-events:none;opacity:.92;background:var(--card)!important;border-radius:10px;box-shadow:var(--shadow)}
+.row.dragging{opacity:.35}body.is-dragging,body.is-dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+.row.tab,.row.folder{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pins{padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid var(--bd)}.arch .row{opacity:.85}.arch .acts{display:flex;gap:2px;margin-left:auto}.arch .ib.rs{font-size:13px}.arch .fsub{padding-left:22px}
 #sideBtn{display:none}
 @media (max-width:900px){
   body.autohide #edge{display:none}
@@ -96,7 +102,9 @@ iframe{flex:1;width:100%;border:0;background:var(--bg)}
     <button class="ib" id="sideBtn" aria-label="Show reports">☰</button>
     <button class="ib" id="showSide" title="Show sidebar (Ctrl or ⌘ + \)" aria-label="Show sidebar" hidden>⇥</button>
     <span class="title" id="title">Report Hub</span>
-    <button class="btn" id="copyRef" hidden title="Copy a reference other agents can use">⧉ <span class="lbl">Copy reference</span></button>
+    <button class="btn" id="hubOutline" hidden>Outline</button>
+    <button class="btn" id="hubCmt" hidden>Comments <span class="hcnt" id="hubCnt">0</span></button>
+    <button class="btn" id="copyRef" hidden title="Copies this report&#39;s path, comments and follow-up command, so you can paste it to any agent">⧉ <span class="lbl">Copy comment reference</span></button>
     <a class="btn" id="newTab" hidden target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">↗</a>
   </div>
   <iframe id="frame" title="Report" hidden></iframe>
@@ -138,16 +146,12 @@ iframe{flex:1;width:100%;border:0;background:var(--bg)}
   var seen=ls.get('seen',null);
   function markSeen(id){if(!seen[id]){seen[id]=1;ls.set('seen',seen)}}
   function tab(r){
-    var t=el('div','row tab'+(r.id===current?' on':''));t.dataset.id=r.id;t.draggable=true;t.title=r.title;
+    var t=el('div','row tab'+(r.id===current?' on':''));t.dataset.id=r.id;t.title=r.title;
     t.appendChild(icon(r));t.appendChild(el('span','lbl',r.title));if(r.open)t.appendChild(el('span','cnt',String(r.open)));
     var mb=el('button','ib more','⋯');mb.setAttribute('aria-label','Report menu');mb.onclick=function(e){e.stopPropagation();reportMenu(r,e)};t.appendChild(mb);
     if(!r.archived){var x=el('button','ib x','✕');x.title='Archive';x.setAttribute('aria-label','Archive');x.onclick=function(e){e.stopPropagation();post({op:'archive',id:r.id});toast('Archived. Find it under Archived.')};t.appendChild(x)}
     t.onclick=function(){go(r.id)};t.oncontextmenu=function(e){e.preventDefault();reportMenu(r,e)};
-    t.ondragstart=function(e){dragId=r.id;t.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',r.id)}catch(x){}};
-    t.ondragend=function(){dragId=null;t.classList.remove('dragging');$$('.drop-before,.drop-into').forEach(function(x){x.classList.remove('drop-before','drop-into')})};
-    t.ondragover=function(e){if(!dragId||dragId===r.id)return;e.preventDefault();t.classList.add('drop-before')};
-    t.ondragleave=function(){t.classList.remove('drop-before')};
-    t.ondrop=function(e){e.preventDefault();var id=dragId;dragId=null;if(id&&id!==r.id)post({op:'move',id:id,folder:r.folder||'',before:r.id})};
+    if(!isArch(r))draggable(t,'tab',r.id);
     return t}
   function folderBlock(f,items){
     var key='closed.'+f.id,box=el('div','fold'+(ls.get(key,false)?' closed':''));
@@ -155,8 +159,7 @@ iframe{flex:1;width:100%;border:0;background:var(--bg)}
     var n=items.reduce(function(a,r){return a+(r.open||0)},0);if(n&&box.classList.contains('closed'))h.appendChild(el('span','cnt',String(n)));
     var mb=el('button','ib more','⋯');mb.setAttribute('aria-label','Folder menu');mb.onclick=function(e){e.stopPropagation();folderMenu(f,e)};h.appendChild(mb);
     h.onclick=function(){var c=!box.classList.contains('closed');box.classList.toggle('closed',c);ic.innerHTML=c?FOLDER_C:FOLDER_O;ls.set(key,c)};h.oncontextmenu=function(e){e.preventDefault();folderMenu(f,e)};
-    h.ondragover=function(e){if(!dragId)return;e.preventDefault();h.classList.add('drop-into')};h.ondragleave=function(){h.classList.remove('drop-into')};
-    h.ondrop=function(e){e.preventDefault();var id=dragId;dragId=null;if(id)post({op:'move',id:id,folder:f.id})};
+    box.dataset.fid=f.id;draggable(h,'folder',f.id);
     var kids=el('div','kids'),inner=el('div');items.forEach(function(r){inner.appendChild(tab(r))});if(!items.length)inner.appendChild(el('div','empty','Empty. Drag a report here.'));
     kids.appendChild(inner);box.appendChild(h);box.appendChild(kids);return box}
   function section(name,key,fill,defClosed){var closed=ls.get('sec.'+key,!!defClosed),s=el('div','sec'+(closed?' closed':''));s.appendChild(el('span','car','▾'));s.appendChild(el('span',null,name));
@@ -165,19 +168,93 @@ iframe{flex:1;width:100%;border:0;background:var(--bg)}
   function draw(){
     var sc=list.scrollTop;list.innerHTML='';
     if(!seen){seen={};hub.reports.forEach(function(r){seen[r.id]=1});ls.set('seen',seen)}
-    var rs=hub.reports.filter(live),isArch=function(r){return r.archived||(folderOf(r)&&folderOf(r).archived)},active=rs.filter(function(r){return !isArch(r)});
+    var rs=hub.reports.filter(live),active=rs.filter(function(r){return !isArch(r)});
     var rest=active.filter(function(r){return !r.pinned});
-    hub.folders.filter(function(f){return !f.deleted&&!f.archived}).forEach(function(f){list.appendChild(folderBlock(f,rest.filter(function(r){return folderOf(r)===f})))});
-    rest.filter(function(r){return !folderOf(r)}).forEach(function(r){list.appendChild(tab(r))});
+    var pinned=active.filter(function(r){return r.pinned});
+    if(pinned.length){var pins=el('div','pins');pins.appendChild(el('div','sec','Pinned'));pinned.forEach(function(r){pins.appendChild(tab(r))});list.appendChild(pins)}
+    (hub.top||[]).forEach(function(k){var id=k.slice(2);
+      if(k[0]==='f'){var f=hub.folders.find(function(x){return x.id===id&&!x.deleted&&!x.archived});if(f)list.appendChild(folderBlock(f,rest.filter(function(r){return folderOf(r)===f})))}
+      else{var r=rest.find(function(x){return x.id===id&&!folderOf(x)});if(r)list.appendChild(tab(r))}});
     if(!rs.length)list.appendChild(el('div','empty','No reports yet. Add one with hub.mjs add.'));
     list.appendChild(el('div','divider'));
     var nf=el('div','row add');nf.innerHTML='<span class="ic" style="color:inherit;font-size:20px;font-weight:400">+</span><span class="lbl">New folder</span>';nf.onclick=newFolder;list.appendChild(nf);
     list.appendChild(el('div','spacer'));
-    var pinned=active.filter(function(r){return r.pinned});
-    if(pinned.length){list.appendChild(el('div','sec','Pinned'));pinned.forEach(function(r){list.appendChild(tab(r))})}
-    var arch=rs.filter(isArch);
-    if(arch.length)section('Archived ('+arch.length+')','archived',function(b){arch.forEach(function(r){b.appendChild(tab(r))})},true);
+
+    var archF=hub.folders.filter(function(f){return !f.deleted&&f.archived}),archR=rs.filter(function(r){return r.archived&&!(folderOf(r)&&folderOf(r).archived)});
+    var nArch=archF.length+archR.length;
+    if(nArch)section('Archived ('+nArch+')','archived',function(b){b.classList.add('arch');
+      archF.forEach(function(f){var h=el('div','row folder'),ic=el('span','ic');ic.innerHTML=FOLDER_C;h.appendChild(ic);h.appendChild(el('span','lbl',f.name));h.appendChild(acts('folder',f.id,f.name));h.dataset.afid=f.id;b.appendChild(h);
+        var sub=el('div','fsub');rs.filter(function(r){return folderOf(r)===f}).forEach(function(r){sub.appendChild(tab(r))});b.appendChild(sub)});
+      archR.forEach(function(r){var t=tab(r);t.insertBefore(acts('report',r.id,r.title),t.querySelector('.more'));b.appendChild(t)})},true);
     list.scrollTop=sc}
+  function isArch(r){return r.archived||(folderOf(r)&&folderOf(r).archived)}
+  function acts(kind,id,name){var w=el('span','acts'),rb=el('button','ib rs','↺'),db=el('button','ib rs','🗑');rb.title='Restore';rb.setAttribute('aria-label','Restore '+name);db.title='Delete (soft; purge only with the CLI)';db.setAttribute('aria-label','Delete '+name);
+    rb.onclick=function(e){e.stopPropagation();post(kind==='folder'?{op:'folder-restore',id:id}:{op:'unarchive',id:id});toast('Restored')};
+    db.onclick=function(e){e.stopPropagation();if(confirm('Delete "'+name+'"? It is hidden, not erased (purge only with the CLI).'))post(kind==='folder'?{op:'folder-delete',id:id}:{op:'delete',id:id})};
+    w.appendChild(rb);w.appendChild(db);return w}
+  // ---------- drag and drop (mouse + touch long-press), Arc/Finder style ----------
+  // Tabs: drop between any tabs (in or out of folders), onto a folder row (into it), or above/below folders (top level).
+  // Folders: reorder at the top level. A line shows where it lands; the list auto-scrolls near its edges.
+  var drag=null,line=el('div','dropline'),lastTap=0;
+  function dragStart(kind,id,row,x,y){
+    drag={kind:kind,id:id,row:row,target:null,x:x,y:y,raf:0};dragId=id;closeMenu();
+    var g=row.cloneNode(true);g.className+=' ghost';g.style.width=row.offsetWidth+'px';document.body.appendChild(g);drag.ghost=g;
+    row.classList.add('dragging');document.body.classList.add('is-dragging');list.appendChild(line);dragMove(x,y);scrollLoop()}
+  function scrollLoop(){if(!drag)return;var r=list.getBoundingClientRect(),e=44,v=0;
+    if(drag.y<r.top+e)v=-Math.ceil((r.top+e-drag.y)/4);else if(drag.y>r.bottom-e)v=Math.ceil((drag.y-(r.bottom-e))/4);
+    if(v){list.scrollTop+=v;compute()}drag.raf=requestAnimationFrame(scrollLoop)}
+  function dragMove(x,y){if(!drag)return;drag.x=x;drag.y=y;drag.ghost.style.transform='translate('+(x+10)+'px,'+(y-14)+'px)';compute()}
+  function topBlock(n){while(n&&n.parentNode!==list)n=n.parentNode;return n}
+  function keyOfBlock(b){return !b?null:b.classList.contains('fold')?'f:'+b.dataset.fid:b.classList.contains('tab')?'r:'+b.dataset.id:null}
+  function nextKey(b){var n=b&&b.nextElementSibling;while(n&&!keyOfBlock(n)){if(n.classList.contains('divider'))return null;n=n.nextElementSibling}return keyOfBlock(n)}
+  function showLine(refEl,after,indent){var lr=list.getBoundingClientRect(),r=refEl.getBoundingClientRect();
+    line.style.top=((after?r.bottom:r.top)-lr.top+list.scrollTop-1)+'px';line.style.left=(indent?30:8)+'px';line.style.display='block'}
+  function compute(){
+    $$('.drop-into',list).forEach(function(x){x.classList.remove('drop-into')});line.style.display='none';drag.target=null;
+    var lr=list.getBoundingClientRect();if(drag.x<lr.left-30||drag.x>lr.right+60)return;
+    var y=Math.min(Math.max(drag.y,lr.top+2),lr.bottom-2),hit=document.elementFromPoint(Math.min(Math.max(drag.x,lr.left+12),lr.right-12),y);
+    if(!hit||!list.contains(hit))return;
+    var row=hit.closest('.row'),blk=topBlock(hit),firstOther=function(){var n=list.firstElementChild;while(n&&!keyOfBlock(n))n=n.nextElementSibling;return n};
+    if(blk&&blk.classList.contains('pins')){if(drag.kind==='folder')return;var pt=$$('.tab',blk),pr=row&&row.classList.contains('tab')?row:null;
+      if(!pr){var lp=pt[pt.length-1];drag.target={op:'move',id:drag.id,pinned:true,before:null};if(lp)showLine(lp,true,false);return}
+      if(pr.dataset.id===drag.id)return;var pf=(y-pr.getBoundingClientRect().top)/pr.getBoundingClientRect().height>.5,pj=pt.indexOf(pr),pn=pf?pt[pj+1]:pr;
+      drag.target={op:'move',id:drag.id,pinned:true,before:pn?pn.dataset.id:null};showLine(pr,pf,false);return}
+    if(!blk||!keyOfBlock(blk)){ // below the items (divider, "New folder", empty space): end of the top level
+      if(hit.closest('.arch'))return;var items=$$(':scope>.fold,:scope>.tab',list);var lastB=items[items.length-1];if(!lastB)return;
+      drag.target=drag.kind==='folder'?{op:'folder-move',id:drag.id,before:null}:{op:'move',id:drag.id,folder:'',before:null};showLine(lastB,true,false);return}
+    var r=(row||blk).getBoundingClientRect(),f=(y-r.top)/r.height;
+    if(drag.kind==='folder'){var k=keyOfBlock(blk);if(k==='f:'+drag.id)return;var after=(y-blk.getBoundingClientRect().top)/blk.getBoundingClientRect().height>.5||(row&&row.classList.contains('tab')&&blk.classList.contains('fold'));
+      drag.target={op:'folder-move',id:drag.id,before:after?nextKey(blk):k};showLine(blk,after,false);return}
+    if(row&&row.dataset.id===drag.id)return;
+    if(blk.classList.contains('fold')){var fid=blk.dataset.fid,open=!blk.classList.contains('closed');
+      if(row&&row.classList.contains('folder')){
+        if(f<.28){drag.target={op:'move',id:drag.id,folder:'',before:'f:'+fid};showLine(blk,false,false);return}
+        if(f>.72&&!open){drag.target={op:'move',id:drag.id,folder:'',before:nextKey(blk)};showLine(blk,true,false);return}
+        if(f>.72&&open){var first=$('.kids .tab',blk);drag.target={op:'move',id:drag.id,folder:fid,before:first?first.dataset.id:null};showLine(row,true,true);return}
+        row.classList.add('drop-into');drag.target={op:'move',id:drag.id,folder:fid,before:null};return}
+      if(row&&row.classList.contains('tab')){var low=f>.5,tabs=$$('.kids .tab',blk),i=tabs.indexOf(row),last=i===tabs.length-1;
+        if(low&&last&&f>.8){drag.target={op:'move',id:drag.id,folder:'',before:nextKey(blk)};showLine(blk,true,false);return} // past the last tab: out of the folder
+        var nb=low?(tabs[i+1]||null):row;drag.target={op:'move',id:drag.id,folder:fid,before:nb?nb.dataset.id:null};showLine(row,low,true);return}
+      blk.querySelector('.folder').classList.add('drop-into');drag.target={op:'move',id:drag.id,folder:fid,before:null};return}
+    var lowT=f>.5;drag.target={op:'move',id:drag.id,folder:'',before:lowT?nextKey(blk):'r:'+blk.dataset.id};showLine(blk,lowT,false)}
+  function dragEnd(cancel){if(!drag)return;var d=drag;drag=null;dragId=null;cancelAnimationFrame(d.raf);d.ghost.remove();d.row.classList.remove('dragging');document.body.classList.remove('is-dragging');
+    line.remove();$$('.drop-into',list).forEach(function(x){x.classList.remove('drop-into')});lastTap=Date.now();
+    if(!cancel&&d.target)post(d.target);else poll()}
+  function draggable(row,kind,id){
+    row.addEventListener('mousedown',function(e){if(e.button!==0||e.target.closest('button'))return;var sx=e.clientX,sy=e.clientY,started=false;
+      var mv=function(ev){if(!started&&Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy)>5){started=true;dragStart(kind,id,row,ev.clientX,ev.clientY)}if(started){ev.preventDefault();dragMove(ev.clientX,ev.clientY)}};
+      var up=function(){removeEventListener('mousemove',mv);removeEventListener('mouseup',up);if(started)dragEnd(false)};
+      addEventListener('mousemove',mv);addEventListener('mouseup',up)});
+    row.addEventListener('touchstart',function(e){if(e.touches.length!==1||e.target.closest('button'))return;var t=e.touches[0],sx=t.clientX,sy=t.clientY,cx=sx,cy=sy,started=false;
+      var timer=setTimeout(function(){started=true;if(navigator.vibrate)try{navigator.vibrate(10)}catch(x){}dragStart(kind,id,row,cx,cy)},380);
+      var mv=function(ev){var p=ev.touches[0];cx=p.clientX;cy=p.clientY;if(!started){if(Math.abs(cx-sx)+Math.abs(cy-sy)>8){clearTimeout(timer);done()}return}ev.preventDefault();dragMove(cx,cy)};
+      var en=function(){clearTimeout(timer);done();if(started)dragEnd(false)};
+      var done=function(){row.removeEventListener('touchmove',mv);row.removeEventListener('touchend',en);row.removeEventListener('touchcancel',cn)};
+      var cn=function(){clearTimeout(timer);done();if(started)dragEnd(true)};
+      row.addEventListener('touchmove',mv,{passive:false});row.addEventListener('touchend',en);row.addEventListener('touchcancel',cn)},{passive:true});
+    row.addEventListener('contextmenu',function(e){if(drag)e.preventDefault()});
+    row.addEventListener('click',function(e){if(Date.now()-lastTap<250){e.stopImmediatePropagation();e.preventDefault()}},true)}
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&drag)dragEnd(true)});
   // ---------- menus ----------
   function closeMenu(){if(menuEl){menuEl.remove();menuEl=null}}
   document.addEventListener('click',function(e){if(menuEl&&!menuEl.contains(e.target))closeMenu()});
@@ -188,7 +265,7 @@ iframe{flex:1;width:100%;border:0;background:var(--bg)}
     var moves=[{label:'Move to'}];hub.folders.filter(function(f){return !f.deleted&&f.id!==r.folder}).forEach(function(f){moves.push({t:'  '+f.name+(f.archived?' (archived)':''),f:function(){post({op:'move',id:r.id,folder:f.id})}})});
     if(r.folder)moves.push({t:'  No folder',f:function(){post({op:'move',id:r.id,folder:''})}});
     moves.push({t:'  New folder…',f:function(){var n=prompt('New folder name');if(n&&n.trim())post({op:'move',id:r.id,folder:n.trim()})}});
-    menu([{t:'Copy reference',f:function(){copyRef(r.id)}},{t:'Open in new tab',f:function(){open('r/'+r.id+'/','_blank')}},'-',
+    menu([{t:'Copy comment reference',f:function(){copyRef(r.id)}},{t:'Open in new tab',f:function(){open('r/'+r.id+'/','_blank')}},'-',
       {t:'Rename…',f:function(){var n=prompt('Rename report',r.title);if(n&&n.trim())post({op:'rename',id:r.id,title:n.trim()})}},
       {t:r.pinned?'Unpin':'Pin to top',f:function(){post({op:r.pinned?'unpin':'pin',id:r.id})}},'-'].concat(moves,['-',
       {t:r.archived?'Unarchive':'Archive',f:function(){post({op:r.archived?'unarchive':'archive',id:r.id})}},
@@ -225,6 +302,14 @@ iframe{flex:1;width:100%;border:0;background:var(--bg)}
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,function(){fallback(txt);done()});else{fallback(txt);done()}})}
   function fallback(txt){var ta=el('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy')}catch(e){}ta.remove()}
   $('#copyRef').onclick=function(){if(current)copyRef(current)};
+  // one header row: the report's own Outline / Comments buttons are driven from here
+  function fdoc(){try{return frame.contentDocument}catch(e){return null}}
+  function fclick(sel){var d=fdoc(),b=d&&d.querySelector(sel);if(b)b.click()}
+  $('#hubCmt').onclick=function(){fclick('#cmtBtn')};$('#hubOutline').onclick=function(){fclick('#outlineBtn')};
+  function syncBar(){var d=fdoc(),ok=!frame.hidden&&d&&d.getElementById('cmtBtn');
+    $('#hubCmt').hidden=!(ok&&!d.getElementById('cmtBtn').hidden);if(ok)$('#hubCnt').textContent=(d.getElementById('ccount')||{}).textContent||'0';
+    var ob=d&&d.getElementById('outlineBtn');$('#hubOutline').hidden=!(ok&&ob&&getComputedStyle(ob).display!=='none'&&d.querySelector('#outline a'))}
+  frame.addEventListener('load',syncBar);setInterval(syncBar,1000);addEventListener('resize',syncBar);
   // keep the active report's open-comment count fresh after commenting inside the frame
   fetch('hub.json').then(function(r){return r.json()}).then(set);
 })();
