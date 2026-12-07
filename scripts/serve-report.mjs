@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+// Serve reports on localhost (127.0.0.1 only).
+//   node serve-report.mjs --hub [--port 4790]          the report hub (all reports, sidebar, comments per report)
+//   node serve-report.mjs <report.html> [--port 4790]   one report file with comments next to it
+// Comments: GET/POST comments (one op per POST, never a whole file). Files are read fresh on every request.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { commentsPathFor, load, applyToFile } from './comments-store.mjs';
+import { hubDir, paths, loadHub, hubOp } from './hub-store.mjs';
+import { reference } from './hub.mjs';
+import { config } from './config.mjs';
+import { VENDOR, vendorPath } from './viz.mjs';
+import { checklistPathFor, loadChecklist, checkToFile } from './checklist-store.mjs';
+
+const TYPES = { '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+function checklistRoute(req, send, file) {
+  if (req.method === 'GET') return send(200, loadChecklist(file));
+  if (req.method !== 'POST') return send(405, { error: 'method' });
+  readBody(req, (body) => { try { send(200, checkToFile(file, JSON.parse(body))); } catch (e) { send(400, { error: e.message }); } });
+}
+// /vendor/<lib>.min.js: one shared copy of Mermaid / Vega for every report page.
+function vendorRoute(p, res, send) {
+  const m = p.match(/^\/vendor\/([a-z.-]+)$/);
+  if (!m || !VENDOR.includes(m[1])) return false;
+  res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control': 'max-age=86400' });
+  res.end(fs.readFileSync(vendorPath(m[1])));
+  return true;
+}
+function sendFile(res, send, file) {
+  const t = TYPES[path.extname(file).toLowerCase()];
+  if (!t || !fs.existsSync(file)) return send(404, { error: 'not found' });
+  res.writeHead(200, { 'content-type': t, 'cache-control': 'max-age=60' });
+  res.end(fs.readFileSync(file));
+}
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+function sender(res) {
+  return (code, body, type = 'application/json') => {
+    res.writeHead(code, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store' });
+    res.end(type === 'application/json' ? JSON.stringify(body) : body);
+  };
+}
+function readBody(req, cb) {
+  let body = '';
+  req.on('data', (c) => { body += c; if (body.length > 1e6) req.destroy(); });
+  req.on('end', () => cb(body));
+}
+function commentsRoute(req, send, file) {
+  if (req.method === 'GET') return send(200, load(file));
+  if (req.method !== 'POST') return send(405, { error: 'method' });
+  readBody(req, (body) => {
+    try {
+      const op = JSON.parse(body);
+      if (!op || typeof op.op !== 'string' || op.op === 'purge' || 'threads' in op) throw new Error('send one op, not a file');
+      send(200, applyToFile(file, op));
+    } catch (e) { send(400, { error: e.message }); }
+  });
+}
+
+export function createServer(reportPath) {
+  const file = commentsPathFor(reportPath);
+  return http.createServer((req, res) => {
+    const send = sender(res);
+    const url = new URL(req.url, 'http://localhost');
+    if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/' + path.basename(reportPath))) {
+      return send(200, fs.readFileSync(reportPath, 'utf8'), 'text/html');
+    }
+    if (req.method === 'GET' && vendorRoute(url.pathname, res, send)) return;
+    if (url.pathname === '/comments') return commentsRoute(req, send, file);
+    if (url.pathname === '/checklist') return checklistRoute(req, send, checklistPathFor(file));
+    if (url.pathname === '/decisions') return checklistRoute(req, send, file.replace(/comments\.json$/, 'decisions.json'));
+    if (req.method === 'GET' && !url.pathname.includes('..')) return sendFile(res, send, path.join(path.dirname(reportPath), decodeURIComponent(url.pathname)));
+    send(404, { error: 'not found' });
+  });
+}
+
+const HUB_OPS = new Set(['icon', 'rename', 'move', 'pin', 'unpin', 'archive', 'unarchive', 'delete', 'restore', 'folder-add', 'folder-rename', 'folder-archive', 'folder-unarchive', 'folder-delete']);
+
+export function hubView(dir) {
+  const h = loadHub(dir);
+  for (const r of h.reports) {
+    r.open = load(path.join(paths(dir).report(r.id), 'comments.json')).threads.filter((t) => t.status === 'open').length;
+  }
+  return h;
+}
+
+// Search titles and Markdown text of every live report. Returns [{id, title, snippet}] (max 30).
+export function search(dir, q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const out = [];
+  for (const r of loadHub(dir).reports.filter((x) => !x.deleted)) {
+    let text = '';
+    try { text = fs.readFileSync(path.join(paths(dir).report(r.id), 'report.md'), 'utf8'); } catch {}
+    const flat = text.replace(/^```.*$/gm, ' ').replace(/"(label|text|title|name|id|status|done|total|value|note|from|to|date|type)"\s*:/g, ' ').replace(/[#*`|<>{}\[\]",]/g, ' ').replace(/\s+/g, ' ');
+    const hay = (r.title + ' ' + flat).toLowerCase();
+    if (!words.every((w) => hay.includes(w))) continue;
+    const i = flat.toLowerCase().indexOf(words[0]);
+    const snippet = i >= 0 ? (i > 40 ? '…' : '') + flat.slice(Math.max(0, i - 40), i + 80).trim() + '…' : '';
+    out.push({ id: r.id, title: r.title, snippet, archived: !!r.archived, score: r.title.toLowerCase().includes(words[0]) ? 0 : 1 });
+  }
+  return out.sort((a, b) => a.score - b.score).slice(0, 30);
+}
+
+export function createHubServer(dir = hubDir()) {
+  return http.createServer((req, res) => {
+    const send = sender(res);
+    const url = new URL(req.url, 'http://localhost');
+    const p = url.pathname;
+    if (req.method === 'GET' && p === '/') return send(200, fs.readFileSync(path.join(here, '..', 'templates', 'hub.html'), 'utf8'), 'text/html');
+    if (req.method === 'GET' && vendorRoute(p, res, send)) return;
+    if (p === '/hub.json' && req.method === 'GET') return send(200, hubView(dir));
+    if (p === '/search' && req.method === 'GET') return send(200, search(dir, url.searchParams.get('q') || ''));
+    if (p === '/hub' && req.method === 'POST') {
+      return readBody(req, (body) => {
+        try {
+          const op = JSON.parse(body);
+          if (!op || !HUB_OPS.has(op.op)) throw new Error('unknown or CLI-only hub op');
+          hubOp(op, dir);
+          send(200, hubView(dir));
+        } catch (e) { send(400, { error: e.message }); }
+      });
+    }
+    const m = p.match(/^\/r\/([a-z0-9-]+)(\/.*)?$/);
+    if (m) {
+      const [, id, rest = ''] = m;
+      const d = paths(dir).report(id);
+      if (!fs.existsSync(d)) return send(404, { error: `no report ${id}` });
+      if (rest === '') { res.writeHead(302, { location: `/r/${id}/` }); return res.end(); }
+      if (rest === '/' && req.method === 'GET') return send(200, fs.readFileSync(path.join(d, 'report.html'), 'utf8'), 'text/html');
+      if (rest === '/comments') return commentsRoute(req, send, path.join(d, 'comments.json'));
+      if (rest === '/checklist') return checklistRoute(req, send, path.join(d, 'checklist.json'));
+      if (rest === '/decisions') return checklistRoute(req, send, path.join(d, 'decisions.json'));
+      if (rest.startsWith('/assets/') && req.method === 'GET' && !rest.includes('..')) return sendFile(res, send, path.join(d, decodeURIComponent(rest)));
+      if (rest === '/ref' && req.method === 'GET') {
+        try { return send(200, reference(dir, id), 'text/plain'); } catch (e) { return send(404, { error: e.message }); }
+      }
+    }
+    send(404, { error: 'not found' });
+  });
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const args = process.argv.slice(2);
+  const pi = args.indexOf('--port');
+  const port = pi >= 0 ? Number(args[pi + 1]) : config.port;
+  if (args.includes('--hub')) {
+    const dir = hubDir();
+    fs.mkdirSync(dir, { recursive: true });
+    createHubServer(dir).listen(port, '127.0.0.1', () => {
+      console.log(`report hub: http://127.0.0.1:${port}/`);
+      console.log(`store:      ${dir}`);
+    });
+  } else {
+    const report = args.find((a) => a.endsWith('.html'));
+    if (!report || !fs.existsSync(report)) {
+      console.error('usage: serve-report.mjs --hub [--port 4790] | serve-report.mjs <report.html> [--port 4790]');
+      process.exit(2);
+    }
+    createServer(path.resolve(report)).listen(port, '127.0.0.1', () => {
+      console.log(`report:   http://127.0.0.1:${port}/`);
+      console.log(`comments: ${commentsPathFor(path.resolve(report))}`);
+    });
+  }
+}

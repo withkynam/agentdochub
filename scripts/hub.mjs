@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// Report hub CLI (agents). Store: $REPORT_HUB_DIR or ~/agent-reports (see config.mjs)
+//   hub.mjs add <file.md> [--title T] [--folder F] [--after <id>] [--icon 📊] [--author NAME] [--comments <old.comments.json>] [--id ID]
+//   hub.mjs icon <id> <emoji>                set (or clear, with no emoji) the tab icon
+//   hub.mjs update <id> [<file.md>]          re-render (optionally replace the Markdown first)
+//   hub.mjs list [--json] [--all]
+//   hub.mjs ref <id>                         the "Copy reference" text
+//   hub.mjs open [<id>]                      print the hub URL
+//   hub.mjs move <id> <folder|"">  |  rename <id> <title>  |  pin|unpin|archive|unarchive|delete|restore <id>
+//   hub.mjs folder add <name> | folder rename <id|name> <new> | folder archive <id|name>
+//   hub.mjs purge                            remove deleted items from hub.json (files stay on disk)
+import fs from 'node:fs';
+import path from 'node:path';
+import { config, localNow } from './config.mjs';
+import { hubDir, paths, loadHub, hubOp, purgeHub, newId } from './hub-store.mjs';
+import { renderReport, lintReport, renderSince } from './report-lib.mjs';
+import { sinceFromDir } from './blocks-more.mjs';
+import { load as loadComments } from './comments-store.mjs';
+
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+export const PORT = config.port;
+const die = (m) => { console.error(m); process.exit(2); };
+
+// Copy local images referenced as ![alt](path) next to the source into reports/<id>/assets/ and rewrite the links.
+export function importImages(md, srcFile, reportDir) {
+  return md.replace(/!\[([^\]]*)\]\(([^)\s]+)(\s+"[^"]*")?\)/g, (all, alt, src, title = '') => {
+    if (/^(https?:|data:|assets\/)/.test(src)) return all;
+    const abs = path.resolve(path.dirname(srcFile), decodeURIComponent(src));
+    if (!fs.existsSync(abs)) return all;
+    fs.mkdirSync(path.join(reportDir, 'assets'), { recursive: true });
+    const name = path.basename(abs).replace(/[^A-Za-z0-9._-]/g, '_');
+    fs.copyFileSync(abs, path.join(reportDir, 'assets', name));
+    return `![${alt}](assets/${name}${title})`;
+  });
+}
+
+function stampFor(dir, id) {
+  const d = paths(dir).report(id);
+  let meta = {};
+  try { meta = JSON.parse(fs.readFileSync(path.join(d, 'meta.json'), 'utf8')); } catch {}
+  const src = meta.source ? loadHub(dir).reports.find((r) => r.id === meta.source) : null;
+  return { author: meta.author, created: meta.created, follows: src ? { id: src.id, title: src.title } : null };
+}
+export function renderInto(dir, id) {
+  const d = paths(dir).report(id);
+  const md = fs.readFileSync(path.join(d, 'report.md'), 'utf8');
+  for (const w of lintReport(md)) console.warn(`lint ${id}:${w.line}: ${w.msg}`);
+  // "Since last report" is recomputed on every render, so later ticks/decisions on the source show up.
+  let since = '';
+  const st = stampFor(dir, id);
+  if (st.follows && fs.existsSync(path.join(paths(dir).report(st.follows.id), 'report.md'))) since = renderSince(sinceFromDir(paths(dir).report(st.follows.id), md), st.follows.title);
+  fs.writeFileSync(path.join(d, 'report.html'), renderReport(md, { strict: true, stamp: stampFor(dir, id), since }));
+}
+
+export function reference(dir, id) {
+  const h = loadHub(dir);
+  const r = h.reports.find((x) => x.id === id);
+  if (!r) throw new Error(`no report ${id}`);
+  const f = h.folders.find((x) => x.id === r.folder);
+  const d = paths(dir).report(id);
+  return [
+    `Report: ${r.title} (id ${id})`,
+    `Open: http://127.0.0.1:${PORT}/#${id}`,
+    `Path: ${path.join(d, 'report.md')}`,
+    `Comments: node ${path.join(HERE, 'comments.mjs')} list ${path.join(d, 'comments.json')}`,
+    `Add a follow-up report: node ${path.join(HERE, 'hub.mjs')} add --after ${id}${f ? ` --folder "${f.name}"` : ''} --title "..." <file.md>`,
+  ].join('\n');
+}
+
+function flags(args) {
+  const o = { _: [] };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('--')) {
+      const k = a.slice(2), v = args[i + 1];
+      if (v === undefined || v.startsWith('--')) o[k] = true;
+      else { o[k] = v; i++; }
+    } else o._.push(a);
+  }
+  return o;
+}
+
+export function addReport(dir, file, o = {}) {
+  const md = fs.readFileSync(file, 'utf8');
+  renderReport(md, { strict: true }); // fail before anything is written when a block is malformed
+  const prev = o.after ? loadHub(dir).reports.find((r) => r.id === o.after) : null;
+  if (o.after && !prev) throw new Error(`no report ${o.after} (for --after)`);
+  const title = o.title || (md.match(/^#\s+(.+)$/m) || [])[1] || path.basename(file, '.md');
+  const id = o.id || newId(title);
+  const d = paths(dir).report(id);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'report.md'), importImages(md, file, d));
+  if (o.comments) {
+    fs.copyFileSync(o.comments, path.join(d, 'comments.json'));
+    const oldLog = o.comments.replace(/comments\.json$/, 'comments.log.jsonl');
+    if (fs.existsSync(oldLog)) fs.copyFileSync(oldLog, path.join(d, 'comments.log.jsonl'));
+  }
+  fs.writeFileSync(path.join(d, 'meta.json'), JSON.stringify({
+    id, title, folder: o.folder || null, icon: o.icon || null, created: localNow(),
+    author: o.author || config.author, source: o.after || null, from: path.resolve(file),
+  }, null, 2) + '\n');
+  renderInto(dir, id);
+  hubOp({ op: 'add', id, title, folder: o.folder || null, after: o.after || null, icon: o.icon || null }, dir);
+  return id;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const [cmd, ...rest] = process.argv.slice(2);
+  const o = flags(rest);
+  const dir = hubDir();
+  try {
+    switch (cmd) {
+      case 'add': {
+        if (!o._[0]) die('usage: hub.mjs add <file.md> [--title T] [--folder F] [--after id]');
+        const id = addReport(dir, o._[0], o);
+        console.log(`added ${id}\n${reference(dir, id)}`);
+        break;
+      }
+      case 'update': {
+        const [id, file] = o._;
+        if (file) fs.writeFileSync(path.join(paths(dir).report(id), 'report.md'), importImages(fs.readFileSync(file, 'utf8'), file, paths(dir).report(id)));
+        renderInto(dir, id);
+        console.log(`re-rendered ${id}`);
+        break;
+      }
+      case 'list': {
+        const h = loadHub(dir);
+        if (o.json) { console.log(JSON.stringify(h, null, 2)); break; }
+        const fname = (id) => (h.folders.find((f) => f.id === id) || {}).name || '(no folder)';
+        for (const r of h.reports.filter((x) => o.all || (!x.deleted && !x.archived))) {
+          const open = loadComments(path.join(paths(dir).report(r.id), 'comments.json')).threads.filter((t) => t.status === 'open').length;
+          console.log(`${r.id}  [${fname(r.folder)}]  ${r.title}${r.pinned ? '  (pinned)' : ''}${r.archived ? '  (archived)' : ''}${r.deleted ? '  (deleted)' : ''}  ${open} open comments`);
+        }
+        break;
+      }
+      case 'ref': console.log(reference(dir, o._[0])); break;
+      case 'open': console.log(`http://127.0.0.1:${PORT}/${o._[0] ? '#' + o._[0] : ''}`); break;
+      case 'move': hubOp({ op: 'move', id: o._[0], folder: o._[1] || null }, dir); console.log('moved'); break;
+      case 'icon': hubOp({ op: 'icon', id: o._[0], icon: o._[1] || null }, dir); console.log('icon set'); break;
+      case 'rename': hubOp({ op: 'rename', id: o._[0], title: o._.slice(1).join(' ') }, dir); console.log('renamed'); break;
+      case 'pin': case 'unpin': case 'archive': case 'unarchive': case 'delete': case 'restore':
+        hubOp({ op: cmd, id: o._[0] }, dir); console.log(`${cmd} ${o._[0]}`); break;
+      case 'folder': {
+        const [sub, a, ...b] = o._;
+        const op = { add: { op: 'folder-add', name: a }, rename: { op: 'folder-rename', id: a, name: b.join(' ') }, archive: { op: 'folder-archive', id: a }, unarchive: { op: 'folder-unarchive', id: a }, delete: { op: 'folder-delete', id: a } }[sub];
+        if (!op) die('usage: hub.mjs folder add|rename|archive|unarchive|delete ...');
+        hubOp(op, dir); console.log(`folder ${sub} ok`);
+        break;
+      }
+      case 'purge': console.log(`purged ${purgeHub(dir)} deleted reports from hub.json (files kept)`); break;
+      default: die('usage: hub.mjs add|update|list|ref|open|move|rename|pin|unpin|archive|unarchive|delete|restore|folder|purge');
+    }
+  } catch (e) {
+    die(e.message);
+  }
+}

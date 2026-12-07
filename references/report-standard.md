@@ -1,0 +1,187 @@
+# Report standard
+
+Commands below run from this skill folder (`scripts/...`). Settings: `scripts/config.mjs`.
+
+How to write a long report (catch-up, situation review, program status) so it is quick to read and easy to
+comment on. Write it once as Markdown, render it to HTML, let the user comment, answer the comments.
+
+## Who decides the layout
+
+The user never chooses elements or layout. The agent decides which blocks to use and how to organise the
+text, then hands over a finished report. Use the decision table in `report-blocks.md` (cheat sheet with a
+copyable example for every block). Always: TL;DR, then KPI tiles, then one visual per section, detail folded.
+
+## 0. Hard limits (checked by the lint)
+
+Outside `<details>`:
+
+| Limit | Max |
+|---|---|
+| Sentence | 15 words (lint warns over 20) |
+| Paragraph | 40 words |
+| Bullet | one line (lint warns over 25 words) |
+| TL;DR | 5 bullets |
+| Section opening | 1-line takeaway, then a tile, chart, diagram or short table |
+| First use of a technical name | explain it in 6 words or fewer |
+
+`render-report.mjs` prints `lint <file>:<line>: ...` for each break. Fix them all before you share the page.
+Long detail is allowed only inside `<details>`.
+
+## 1. Writing rules
+
+1. **Answer first.** Start with a ```tldr block of 5 lines or fewer: what happened, what is open, what the
+   reader must decide.
+2. **Numbers up top.** Then a ```kpi block with 3 to 6 tiles.
+3. **Every section has the same shape:** one or two takeaway sentences, then a chart, diagram or short table,
+   then the detail folded inside `<details>`.
+4. **Background before detail.** Say why a thing exists before what it did.
+5. **Plain English.** Short sentences (15 words or fewer). Common words. No jargon and no fancy words ("use", not "leverage").
+6. **Keep technical names, explain them once.** Keep every sha, script, branch and tool name, but the first
+   time, add 6 plain words or fewer: "merge queue = the gate before main". A short
+   "Words used here" list near the top works well.
+7. **Cut hard.** If a line does not help the reader decide or understand, delete it or fold it.
+8. **Fixed status words:** `ok`, `watch`, `bad`, `info`, `done`, `open`, `blocked`. A table cell with only
+   one of these words, or inline `[[word]]`, becomes a coloured badge. Do not invent other status words.
+9. **Times use one time zone** (the hub's setting; default the system zone), written like `12-07 17:40 UTC`.
+10. **Tables: 7 columns at most.** Over 10 rows get a filter box on their own; over about 15 rows go inside
+    `<details>`.
+11. **Stable heading ids.** Headings get ids from their text. If a heading may be renamed, pin it:
+    `## Gaps {#gaps}`. Comments anchor to these ids.
+
+## 2. Blocks
+
+Fenced blocks with these names are drawn as pictures. Bad JSON shows a red box instead of breaking the page.
+
+````markdown
+```tldr
+- Short line one.
+```
+
+```kpi
+[{"label":"Commits","value":368,"status":"info","note":"5 days"}]
+```
+
+```chart
+{"type":"hbar","title":"Commits per group","data":[{"label":"Queue","value":18,"status":"ok"}]}
+```
+
+```flow
+{"title":"Path of one change","steps":["Branch",{"label":"Queue","note":"merge-queue.mjs","status":"info"},"Main"]}
+```
+
+```timeline
+{"title":"Incidents","events":[{"date":"12-06 21:23","label":"Wrong env id","status":"bad"}]}
+```
+````
+
+| Block | Shape | Notes |
+|---|---|---|
+| `kpi` | `[{label, value, status?, note?}]` | status colours the tile's top edge |
+| `chart` | `{type, title?, data}` | `bar` (columns), `hbar` (rows, best for long labels), `donut` (parts of a whole), `stacked` (`data:[{label, parts:[{label,value,status?}]}]`) |
+| `flow` | `{title?, steps:[string or {label, note?, status?}]}` | boxes and arrows, 4 per row (2 on a phone) |
+| `timeline` | `{title?, events:[{date, label, status?}]}` | dots coloured by status |
+| `tldr` | Markdown | the answer box |
+| `chart` `line` | `{type:"line", labels:[...], series:[{name, values:[...], status?}]}` | trends over time, several series |
+| kpi `trend` | `"trend":[3,5,8]` on a kpi item | sparkline inside the tile |
+| `progress` | `{title?, items:[{label, done, total, status?}]}` | bars with `3 / 4 75%` |
+| `compare` | `{title?, before?, after?, rows:[{label, before, after, better:"up"\|"down", unit?}]}` | before/after with coloured change arrows |
+| `checklist` | `{id?, title?, items:[text \| {id?, text, done?}]}` | clickable in the hub; ticks saved op-based to `checklist.json` + `checklist.log.jsonl` |
+| `graph` | `{title?, nodes:[{id, label?, status?}], edges:[[from,to] \| {from,to,label?}]}` | auto laid out left to right (dependencies, ownership) |
+| image | `![alt](shot.png)` | `hub.mjs add` copies local images into `reports/<id>/assets/` |
+| `decision` | `{id?, question, options:[text \| {id?, label, note?}], recommended, why}` | user clicks a choice; saved to `decisions.json` (+ log); `decisions.mjs list <id>` |
+| `glossary` | `{"term":"meaning (1-6 words)"}` | later uses get a dotted underline + tooltip |
+| callouts | `> [!needs-you] text` (also `warning`, `done`, `tip`) | coloured boxes |
+
+Automatic: copy button on every code block; `path/in/repo` in backticks (when the file exists) links to
+VS Code; a stamp line under the title (author from `--author` or the session name, local time, "follows");
+a "Since last report" box (new sections, done todos, decisions, changed KPIs) when added with `--after`.
+Strict check: a malformed block stops `hub.mjs add` and `render-report.mjs` with a "fix it like" example.
+
+Data items take an optional `status` from the fixed list; without it charts use calm default colours.
+`<details><summary>…</summary>` passes through: leave a blank line after `<summary>` so Markdown inside works.
+Optional front matter `---\ntitle: …\ndate: …\n---` overrides the first `# heading` and the render time.
+
+## 3. Workflow
+
+1. Write `<name>.md` in the task folder.
+2. Render: `node scripts/render-report.mjs <name>.md` (writes `<name>.html`).
+3. Serve: `node scripts/serve-report.mjs <name>.html` and give the user
+   `http://127.0.0.1:4790/` (localhost only). Opened as a plain file, the page works but says "Open with
+   serve-report to comment".
+4. The user selects text, presses Comment, writes. Threads save to `<name>.comments.json` next to the page.
+5. Read them: `node scripts/comments.mjs list <name>.comments.json`
+   (prints each open thread with its quote and messages; `--all` includes resolved).
+6. Answer: `comments.mjs reply <file> <threadId> "text"` (author `claude`) and, when done,
+   `comments.mjs resolve <file> <threadId>`. The open page picks up replies within about 8 seconds.
+7. Fix the report, re-render. Comments stay: each anchor is `{headingId, quote, prefix, suffix}` and is found
+   again by its quote and the text around it. A comment whose text was deleted shows as "text not found".
+
+Safety: the page sends one action at a time (add, reply, edit, resolve, reopen, delete, restore), never a
+whole file, so two tabs cannot wipe each other. Every action is appended first to `<name>.comments.log.jsonl`
+(history, never rewritten). Delete is soft (`status: "deleted"` or `deleted` on a message, hidden in the page);
+only `comments.mjs purge <file>` removes deleted items.
+
+Comment file shape: `{threads:[{id, anchor, status:"open"|"resolved", messages:[{id, author, text, at}]}]}`.
+
+## 3b. The report hub (default home for every report)
+
+One place for all reports, shared by every agent session and checkout (outside git).
+
+| Thing | Where |
+|---|---|
+| Store | `~/agent-reports/` by default (settings: `scripts/config.mjs`; env `REPORT_HUB_DIR`, `REPORT_HUB_PORT`, `REPORT_TZ`, `REPORT_AUTHOR`, or a `report-kit.config.json` next to SKILL.md) |
+| Tabs, folders, order | `hub.json`; every change also appended to `hub.log.jsonl` |
+| One report | `reports/<id>/report.md, report.html, comments.json, comments.log.jsonl, meta.json` |
+| Page | `serve-report.mjs --hub`, port 4790; link to one report: `http://127.0.0.1:4790/#<id>` |
+
+1. Write `report.md`. Run `hub.mjs add report.md --folder "<Area>"`. The tab appears in the open hub within 2 s.
+2. A follow-up: `hub.mjs add next.md --after <id>`. It sits right after the source, in its folder.
+3. Edit and re-render: `hub.mjs update <id> [new.md]`. Comments stay.
+4. Hand a report to another agent: "Copy reference" (or `hub.mjs ref <id>`), paste it into the message.
+5. Sidebar (like Arc): tinted panel, folder icons, a coloured letter or emoji per tab (`hub.mjs add --icon 📊`,
+   `hub.mjs icon <id> 📊`), pink dot = new tab you have not opened, ✕ archives. folders fold; drag tabs to reorder or into a folder; right-click or ⋯ for copy
+   reference, rename, pin, move, archive, delete. "Archived" sits at the bottom. Pin the sidebar open or let it
+   auto-hide (it shows when the mouse touches the left edge); toggle with ⇤ or Ctrl/⌘ + \. Phone: ☰ drawer.
+6. Nothing is lost: archive and delete are soft. `hub.mjs restore <id>` brings a report back. Only
+   `hub.mjs purge` drops deleted entries from `hub.json`, and the files stay on disk.
+7. Search box at the top of the sidebar (key `/`) searches titles and text of every report.
+8. Auto-start at login: `node scripts/hub-autostart.mjs install [--repo <checkout>]` (`status`, `uninstall`); macOS only; log in `~/Library/Logs/`.
+9. Each report keeps its own comments. "read my comments" = `hub.mjs list`, then `comments.mjs list` per report.
+
+## 4. Comments page keys
+
+- Select text, press **Comment**.
+- Header **↑ / ↓** and `2 / 5`: step through comments in page order. Keys `j` / `k` or Alt+↓ / Alt+↑.
+  Resolved ones count only when "Show resolved" is on.
+- ✓ resolves a thread, ↺ reopens it. Edit and Delete are under ⋯ on each message.
+
+## 5. Requirements checklist (from the user; keep all of these)
+
+**Workflow**
+- [ ] Write the report once, as Markdown with small JSON blocks. Add it with `hub.mjs add` (it renders). Never hand-write HTML.
+- [ ] Lint clean (no `lint` lines from the render).
+- [ ] One hub for all reports (`serve-report.mjs --hub`); give the user `http://127.0.0.1:4790/#<id>`.
+- [ ] Hub: folders, drag to reorder, pin, archive, soft delete, Copy reference, auto-hide sidebar, live new tabs.
+- [ ] "read my comments" / "check the report" means: `comments.mjs list`, reply in the page, fix, re-render, resolve.
+
+**Layout**
+- [ ] Left outline of all headings: click to jump, scroll-spy highlight, collapsible; phone gets an Outline drawer.
+- [ ] Title, date, TL;DR box (5 bullets max), KPI tiles.
+- [ ] Charts (`bar`, `hbar`, `stacked`, `donut`) and diagrams (`flow`, `timeline`) instead of walls of text.
+- [ ] Fixed status badges; long tables sortable, filterable, sticky header, folded in `<details>`.
+- [ ] Light and dark mode; readable at 390 px phone width and 1440 px desktop.
+
+**Language**
+- [ ] Simple plain English. Sentences of 15 words or fewer. Bullets one line.
+- [ ] Each section: 1-line takeaway, then a tile, chart, diagram or short table, then folded detail.
+- [ ] Background context before details.
+- [ ] Keep every technical name (sha, script, branch, queue); explain each in 6 words or fewer on first use.
+- [ ] Times in the hub's time zone (`12-07 17:40 UTC`).
+
+**Comments**
+- [ ] Google-Docs style: select text, Comment, highlight on the text, cards beside it (phone: bottom sheet).
+- [ ] Reply, edit, delete (soft), resolve/reopen, "Resolved" toggle, open count in the header.
+- [ ] ↑/↓ buttons with position (`2 / 5`), keys j/k and Alt+↑/↓.
+- [ ] Commenting never moves the page.
+- [ ] Never lose a comment: one action per request, append-only log, soft delete, purge only by CLI.
+- [ ] Anchors survive re-rendering (quote + context + heading id).
