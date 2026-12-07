@@ -232,3 +232,26 @@ test('two tabs with stale state cannot wipe each other; purge only via CLI', asy
     srv.close();
   }
 });
+
+// ---- comment sweep fixes ----
+const TPL = fs.readFileSync(new URL('../../templates/report.html', import.meta.url), 'utf8');
+test('sweep 1: phone nav peeks the sheet and scrolls the highlight above it', () => {
+  assert.match(TPL, /aside\.margin\.peek\{max-height:38vh\}/);
+  assert.match(TPL, /openSheet\(true,true\)/);
+  assert.match(TPL, /innerHeight\*0\.18/);
+});
+test('sweep 2+3: charts, diagrams and images take whole-block comments; no dead Comment button', async () => {
+  assert.match(TPL, /function blockButtons\(\)/);
+  assert.match(TPL, /figure\.chart:not\(\.checklist\):not\(\.decision\),main\.doc img/);
+  assert.match(TPL, /if\(!r\|\|!selOffsets\(r\)\.ok\)\{cbtn\.style\.display='none'/);
+  const doc = apply({ threads: [] }, { op: 'add', author: 'you', text: 'x', anchor: { headingId: 'h', quote: '[flow] Release', block: 'flow-release' } });
+  assert.equal(doc.threads[0].anchor.block, 'flow-release');
+});
+test('sweep 5: table sort and filter re-place the cards', () => {
+  assert.match(TPL, /body\.appendChild\(r\)\}\);if\(placed\)place\(\)/);
+  assert.match(TPL, /shown\+' of '\+n:'';if\(placed\)place\(\)/);
+});
+test('sweep 6: the poll compares clean server data (marks kept apart)', () => {
+  assert.doesNotMatch(TPL, /_mark/);
+  assert.match(TPL, /marks\[t\.id\]=/);
+});
