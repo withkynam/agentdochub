@@ -69,7 +69,7 @@ test('CLI add renders, links follow-ups, prints a reference; server: live hub, p
   const store = tmp(), src = tmp();
   const out = cli(store, 'add', md(src, 'one.md', 'First report'), '--folder', 'Work');
   const id1 = out.match(/^added (\S+)/)[1];
-  assert.match(out, /Comments: node .*comments\.mjs list .*comments\.json/);
+  assert.match(out, /Full context: node .*comments\.mjs show .*comments\.json <id>/);
   assert.match(out, new RegExp(`hub\\.mjs add --after ${id1} --folder "Work"`));
   assert.ok(fs.existsSync(path.join(store, 'reports', id1, 'report.html')));
   const srv = createHubServer(store).listen(0, '127.0.0.1');

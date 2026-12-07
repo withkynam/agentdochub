@@ -61,6 +61,8 @@ export function apply(doc, op) {
         prefix: String(a.prefix || ''),
         suffix: String(a.suffix || ''),
         ...(a.block ? { block: String(a.block).slice(0, 80) } : {}),
+        ...(a.item ? { item: String(a.item).slice(0, 80) } : {}),
+        ...(a.inner ? { inner: 1 } : {}),
       };
       const t = { id: id(), anchor, status: 'open', messages: [{ id: id(), author: cleanAuthor(op.author), text: needText(op.text), at: now() }] };
       doc.threads.push(t);

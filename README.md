@@ -31,14 +31,40 @@ Try the demo: `node scripts/hub.mjs add examples/demo-report.md --folder Demo`.
   A small toast says what changed ("Agent updated this report", "New reply on comment 3", "New tab: …").
   Your scroll position, open sections, selection and any comment you are typing are kept. Template changes
   hot-reload too. Server-sent events, with a 2-second poll as fallback.
+- **Rename and icons like Arc.** Click a tab's icon for an emoji or coloured-letter picker; double-click a name
+  to rename it (Enter saves, Esc cancels). The new name shows in the sidebar, header, report title, browser tab
+  and copied reference; the report's Markdown is never rewritten.
+- **Outline that stays out of the way.** With the tab sidebar pinned, the outline slides in when you hover the
+  left edge; with the sidebar on auto-hide, the outline is a pinned column.
 - **Tabs and folders like Arc.** Drag tabs between tabs, into folders or out to the top level; drag folders
   to reorder them; works with a mouse and with a long press on a phone. Pin tabs to a Pinned section at the top.
   Archived tabs and folders sit in a folded section at the bottom with Restore and Delete. A dot marks tabs
   with changes you have not seen. Every change is a logged operation; nothing is lost.
-- **Comments like Google Docs.** Select text and press Comment, or hover any chart, diagram or image and
+- **Comments like Google Docs, down to the detail.** Select any text and press Comment: a sentence, a table
+  cell, a KPI label, a checklist item, a decision option, or the words inside a diagram box or a chart label.
+  The exact element is highlighted and stays highlighted after re-renders. Hover a chart, diagram or image to
   comment on the whole block. Reply, edit, resolve, reopen, step through with ↑/↓ (j/k).
+- **Your agent answers in the page.** Each report has an owner session; the header shows whether it is
+  working, waiting for you, idle or stopped. Press **Send to agent**, or type **@claude** in a comment, and the
+  owner session gets a compact reference and replies right there ("Claude replied" toast). One-time setup:
+  `node scripts/inbox-hook.mjs install` prints the Claude Code hook entries to add.
+- **Decisions you can act on.** Approve the recommendation, pick another option, write your own answer, or
+  ignore. `n` jumps to the next decision that still needs you; the header counts them.
+- **Read fast.** Every thread is fully expanded. Filter chips (Open · Unread · Resolved · All) pick what you
+  see, and ↑/↓ (j/k) step through that filter; threads with an unread agent reply are marked. Comments are grouped by section. Click one bar, point or diagram box to comment on
+  just that item. Each outline row shows its words and comment count ("1.9k words · 💬 6"; click the count to
+  jump to those comments), a reading progress bar, focus mode (`f`), compact rows,
+  and Save as PDF (comments optional).
+- **Fast.** Recent tabs stay loaded and the next ones preload, so switching is instant; chart libraries load
+  only for reports that use them. `node scripts/perf-check.mjs <hub url>` checks every interaction against a
+  budget in a real browser; `scripts/__tests__/perf.test.mjs` guards the server side.
 - **Charts and diagrams from plain JSON blocks**, drawn with Vega-Lite and Mermaid, light and dark.
 - **One search box** across every report (`/`).
+
+## Keys
+
+`/` search · `j`/`k` or ↑/↓ next/previous thread in the active filter · `n` next decision that needs you ·
+`f` focus mode · Ctrl/⌘ + `\` sidebar pin/auto-hide.
 
 ## Comments
 

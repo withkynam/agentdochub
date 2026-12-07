@@ -26,7 +26,7 @@ export function listDecisions(target) {
     const spec = JSON.parse(m[1]), id = decisionId(spec, n + 1), opts = decisionOptions(spec);
     const rec = opts.find((o) => o.id === spec.recommended || o.label === spec.recommended);
     const s = st[id], chosen = s && s.choice ? opts.find((o) => o.id === s.choice) : null;
-    return { id, question: spec.question, options: opts.map((o) => o.label), recommended: rec ? rec.label : null, chosen: chosen ? chosen.label : null, at: s ? s.at : null };
+    return { id, question: spec.question, options: opts.map((o) => o.label), recommended: rec ? rec.label : null, chosen: s && s.action === 'ignore' ? '(ignored)' : s && s.action === 'edit' ? `(own answer) ${s.text}` : chosen ? chosen.label + (s.action === 'approve' ? ' (approved)' : '') : null, at: s ? s.at : null };
   });
 }
 

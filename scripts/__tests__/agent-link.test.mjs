@@ -1,0 +1,119 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { statusOf, pushInbox, pending, ack, compactRef, tagged, writeSessionMap } from '../agent-link.mjs';
+import { addReport } from '../hub.mjs';
+import { applyHub, loadHub } from '../hub-store.mjs';
+import { applyChecklist } from '../checklist-store.mjs';
+import { createHubServer } from '../serve-report.mjs';
+process.env.REPORT_TZ = 'UTC';
+
+const here = path.dirname(new URL(import.meta.url).pathname);
+const store = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agl-'));
+const md = (dir, name, body) => { const f = path.join(dir, name); fs.writeFileSync(f, body); return f; };
+
+test('owner status maps claude agents states honestly', () => {
+  const list = [{ name: 'parent - a', state: 'busy' }, { name: 'child b', state: 'blocked' }, { name: 'c', state: 'idle' }];
+  assert.equal(statusOf(list, 'parent - a').status, 'working');
+  assert.equal(statusOf(list, 'child b').status, 'waiting for you');
+  assert.equal(statusOf(list, 'c').status, 'idle');
+  assert.equal(statusOf(list, 'gone').status, 'stopped');
+  assert.equal(statusOf(null, 'x').status, 'unknown');
+  assert.equal(statusOf(list, null).status, 'no owner');
+});
+
+test('owner op + add sets the author as owner', () => {
+  const h = { folders: [], reports: [], top: [] };
+  applyHub(h, { op: 'add', id: 'a', title: 'A', owner: 'parent - x' });
+  assert.equal(h.reports[0].owner, 'parent - x');
+  applyHub(h, { op: 'owner', id: 'a', owner: 'child y' });
+  assert.equal(h.reports[0].owner, 'child y');
+});
+
+test('inbox: push, pending, ack once; compact reference is short and has the fetch command', () => {
+  const dir = store();
+  const id = addReport(dir, md(dir, 'r.md', '# Plan\n\nSome text to quote here.\n'), { author: 'parent - x' });
+  assert.equal(loadHub(dir).reports[0].owner, 'parent - x');
+  const cf = path.join(dir, 'reports', id, 'comments.json');
+  fs.writeFileSync(cf, JSON.stringify({ threads: [{ id: 't1', status: 'open', anchor: { quote: 'Some text to quote here.' }, messages: [{ id: 'm', author: 'you', text: 'Why this?', at: new Date().toISOString() }] }] }));
+  const ref = compactRef(dir, id);
+  assert.match(ref, /1 open comment/);
+  assert.match(ref, /^#t1 "Some text to quote here\." — Why this\?$/m);
+  assert.match(ref, /comments\.mjs show .*comments\.json <id>/);
+  assert.ok(ref.split('\n').length <= 4);
+  const m = pushInbox(dir, 'parent - x', ref);
+  assert.deepEqual(pending(dir, 'parent - x').map((x) => x.id), [m.id]);
+  ack(dir, 'parent - x', [m.id]);
+  assert.equal(pending(dir, 'parent - x').length, 0);
+  assert.ok(tagged('hey @claude look') && tagged('@Claude?') && !tagged('mail@claude.ai') && !tagged('claude'));
+});
+
+test('inbox hook delivers once: PostToolUse context, Stop block, silent for other sessions', () => {
+  const dir = store();
+  writeSessionMap(dir, [{ sessionId: 's-1', name: 'parent - x' }]);
+  pushInbox(dir, 'parent - x', 'please answer comment t1');
+  const run = (ev) => execFileSync('node', [path.join(here, '..', 'inbox-hook.mjs')], { input: JSON.stringify(ev), encoding: 'utf8', env: { ...process['env'], REPORT_HUB_DIR: dir } });
+  assert.equal(run({ session_id: 's-2', hook_event_name: 'PostToolUse' }), '');
+  const out = JSON.parse(run({ session_id: 's-1', hook_event_name: 'PostToolUse' }));
+  assert.match(out.hookSpecificOutput.additionalContext, /please answer comment t1/);
+  assert.equal(run({ session_id: 's-1', hook_event_name: 'PostToolUse' }), '');
+  pushInbox(dir, 'parent - x', 'second');
+  assert.equal(run({ session_id: 's-1', hook_event_name: 'Stop', stop_hook_active: true }), '');
+  const st = JSON.parse(run({ session_id: 's-1', hook_event_name: 'Stop' }));
+  assert.equal(st.decision, 'block');
+  assert.match(st.reason, /second/);
+});
+
+test('server: Send to agent and @claude tags queue compact references for the owner', async () => {
+  const dir = store();
+  const id = addReport(dir, md(dir, 'r.md', '# Plan\n\nAlpha beta gamma.\n'), { author: 'owner-s' });
+  const srv = createHubServer(dir, { live: false }).listen(0);
+  await new Promise((r) => srv.once('listening', r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const post = (p, b) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
+  await post(`/r/${id}/comments`, { op: 'add', author: 'you', text: 'what about this @claude', anchor: { quote: 'Alpha beta gamma.' } });
+  const p1 = pending(dir, 'owner-s');
+  assert.equal(p1.length, 1);
+  assert.match(p1[0].text, /@claude was tagged/);
+  await post(`/r/${id}/comments`, { op: 'add', author: 'you', text: 'no tag', anchor: { quote: 'Alpha' } });
+  assert.equal(pending(dir, 'owner-s').length, 1);
+  const s = await post(`/r/${id}/send`, {});
+  assert.equal(s.ok, true);
+  assert.equal(s.owner, 'owner-s');
+  assert.match(pending(dir, 'owner-s')[1].text, /2 open comments/);
+  srv.close();
+});
+
+test('decision cards: approve, pick, edit, ignore', () => {
+  let d = applyChecklist({}, { op: 'decide', id: 'd1', choice: 'o1', action: 'approve' });
+  assert.equal(d.decisions.d1.action, 'approve');
+  d = applyChecklist(d, { op: 'decide', id: 'd1', choice: 'o2' });
+  assert.equal(d.decisions.d1.action, 'pick');
+  d = applyChecklist(d, { op: 'decide', id: 'd1', action: 'edit', text: 'Do it next week instead' });
+  assert.equal(d.decisions.d1.text, 'Do it next week instead');
+  d = applyChecklist(d, { op: 'decide', id: 'd1', action: 'ignore' });
+  assert.equal(d.decisions.d1.action, 'ignore');
+  d = applyChecklist(d, { op: 'decide', id: 'd1', choice: null });
+  assert.ok(!d.decisions.d1.action);
+});
+
+test('rename is a hub op; the report page title follows it; report.md is untouched', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ren-'));
+  const f = path.join(dir, 'r.md'); fs.writeFileSync(f, '# Old title\n\ntext\n');
+  const id = addReport(dir, f, {});
+  const srv = createHubServer(dir, { live: false }).listen(0);
+  await new Promise((r) => srv.once('listening', r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  await fetch(base + '/hub', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'rename', id, title: 'New name' }) }).then((r) => r.json());
+  await fetch(base + '/hub', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'icon', id, icon: '🚀' }) }).then((r) => r.json());
+  const html = await fetch(`${base}/r/${id}/`).then((r) => r.text());
+  assert.match(html, /<title>New name<\/title>/);
+  assert.match(html, /<h1>New name<\/h1>/);
+  assert.match(fs.readFileSync(path.join(dir, 'reports', id, 'report.md'), 'utf8'), /^# Old title/);
+  assert.match(await fetch(`${base}/r/${id}/ref`).then((r) => r.text()), /New name/);
+  assert.equal(loadHub(dir).reports[0].icon, '🚀');
+  srv.close();
+});

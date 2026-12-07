@@ -107,12 +107,15 @@ export function applyHub(h, op) {
       if (h.reports.some((x) => x.id === op.id)) throw new Error(`report ${op.id} exists`);
       const r = { id: op.id, title: String(op.title || op.id), folder: folderId(h, op.folder, true) };
       if (op.icon) r.icon = String(op.icon).slice(0, 8);
+      if (op.owner) r.owner = String(op.owner).slice(0, 120);
       if (op.after) { const src = findR(h, op.after); r.after = src.id; if (!op.folder) r.folder = src.folder; }
       placeAfter(h, r, op.after);
       return h;
     }
     case 'rename': findR(h, op.id).title = String(op.title); return h;
+    case 'owner': { const r = findR(h, op.id); if (op.owner) r.owner = String(op.owner).slice(0, 120); else delete r.owner; return h; }
     case 'icon': { const r = findR(h, op.id); if (op.icon) r.icon = String(op.icon).slice(0, 8); else delete r.icon; return h; }
+    case 'folder-icon': { const f = findF(h, op.id); if (op.icon) f.icon = String(op.icon).slice(0, 8); else delete f.icon; return h; }
     case 'move': {
       const r = findR(h, op.id);
       if (op.pinned) { // reorder inside the Pinned section (folder kept); before = a pinned report id or null

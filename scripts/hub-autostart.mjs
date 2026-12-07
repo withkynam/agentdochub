@@ -61,7 +61,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     fs.mkdirSync(path.dirname(LOG), { recursive: true });
     fs.writeFileSync(PLIST, plist({ repo, port: Number(opt('port', config.port)) }));
     lc('bootout', `gui/${uid()}/${LABEL}`);
-    const out = lc('bootstrap', `gui/${uid()}`, PLIST);
+    // bootout finishes asynchronously; bootstrap right after it can fail with error 5, so retry for a few seconds
+    let out = '';
+    for (let i = 0; i < 10; i++) { out = lc('bootstrap', `gui/${uid()}`, PLIST); if (!/failed|error/i.test(out)) break; execFileSync('sleep', ['0.5']); }
     console.log(`installed ${PLIST}\nrepo ${repo}\nlog  ${LOG}${out.trim() ? `\nlaunchctl: ${out.trim()}` : ''}`);
   } else if (cmd === 'uninstall') {
     lc('bootout', `gui/${uid()}/${LABEL}`);

@@ -42,6 +42,22 @@ The hub is live: when you add or update a report, or reply to a comment, open pa
 Charts render with Vega-Lite and diagrams with Mermaid (vendored, served by the hub, no network).
 Opened as a plain file, the page falls back to built-in SVG drawings.
 
+## Owner session, "Send to agent" and @claude
+
+Each report has one **owner session** (default: the author passed to `hub.mjs add --author`, else the session
+name). Change it with `node scripts/hub.mjs owner <id> "<session name>"`. The hub header shows the owner and its
+live state from `claude agents --json`: working, waiting for you, idle, or stopped.
+
+- **Send to agent** (header button) and **@claude** in any comment or reply put a compact reference into the
+  owner's inbox (`<store>/inbox/`). The inbox hook hands it to that session on its next tool call, end of turn
+  or prompt. Install the hook once: `node scripts/inbox-hook.mjs install` prints the settings entries to add.
+- **When you receive such a message you must answer in the page:** for each comment id run
+  `node scripts/comments.mjs show <comments.json> <id>` if you need context, then
+  `node scripts/comments.mjs reply <comments.json> <id> "..."`. The reply appears live with a "Claude replied" toast.
+  Resolve only when the user's ask is done.
+- Reference format (also what "Copy comment reference" copies): one line per open comment,
+  `#<id> "<quote, 8 words>" — <comment, 20 words>`, then the command for full context.
+
 ## Read my comments
 
 1. `node scripts/hub.mjs list` -> reports with open comments.

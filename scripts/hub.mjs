@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, localNow } from './config.mjs';
+import { compactRef } from './agent-link.mjs';
 import { hubDir, paths, loadHub, hubOp, purgeHub, newId } from './hub-store.mjs';
 import { renderReport, lintReport, renderSince } from './report-lib.mjs';
 import { sinceFromDir } from './blocks-more.mjs';
@@ -49,7 +50,7 @@ export function renderInto(dir, id) {
   let since = '';
   const st = stampFor(dir, id);
   if (st.follows && fs.existsSync(path.join(paths(dir).report(st.follows.id), 'report.md'))) since = renderSince(sinceFromDir(paths(dir).report(st.follows.id), md), st.follows.title);
-  fs.writeFileSync(path.join(d, 'report.html'), renderReport(md, { strict: true, stamp: stampFor(dir, id), since }));
+  fs.writeFileSync(path.join(d, 'report.html'), renderReport(md, { strict: true, stamp: stampFor(dir, id), since, displayTitle: (loadHub(dir).reports.find((r) => r.id === id) || {}).title || '' }));
 }
 
 export function reference(dir, id) {
@@ -61,8 +62,8 @@ export function reference(dir, id) {
   return [
     `Report: ${r.title} (id ${id})`,
     `Open: http://127.0.0.1:${PORT}/#${id}`,
-    `Path: ${path.join(d, 'report.md')}`,
-    `Comments: node ${path.join(HERE, 'comments.mjs')} list ${path.join(d, 'comments.json')}`,
+    `Markdown: ${path.join(d, 'report.md')}`,
+    compactRef(dir, id),
     `Add a follow-up report: node ${path.join(HERE, 'hub.mjs')} add --after ${id}${f ? ` --folder "${f.name}"` : ''} --title "..." <file.md>`,
   ].join('\n');
 }
@@ -100,7 +101,7 @@ export function addReport(dir, file, o = {}) {
     author: o.author || config.author, source: o.after || null, from: path.resolve(file),
   }, null, 2) + '\n');
   renderInto(dir, id);
-  hubOp({ op: 'add', id, title, folder: o.folder || null, after: o.after || null, icon: o.icon || null }, dir);
+  hubOp({ op: 'add', id, title, folder: o.folder || null, after: o.after || null, icon: o.icon || null, owner: o.owner || o.author || config.author }, dir);
   return id;
 }
 
@@ -123,6 +124,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         console.log(`re-rendered ${id}`);
         break;
       }
+      case 'owner': {
+        const [id, ...name] = o._;
+        if (!id) die('usage: hub.mjs owner <id> <session name>   (empty name clears it)');
+        hubOp({ op: 'owner', id, owner: name.join(' ') }, dir);
+        console.log(`owner of ${id}: ${name.join(' ') || '(none)'}`);
+        break;
+      }
       case 'list': {
         const h = loadHub(dir);
         if (o.json) { console.log(JSON.stringify(h, null, 2)); break; }
@@ -134,10 +142,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         break;
       }
       case 'ref': console.log(reference(dir, o._[0])); break;
+      case 'send': { const { pushInbox } = await import('./agent-link.mjs'); const r = loadHub(dir).reports.find((x) => x.id === o._[0]); if (!r || !r.owner) die('no owner'); pushInbox(dir, r.owner, compactRef(dir, r.id), { report: r.id, kind: 'send' }); console.log(`queued for ${r.owner}`); break; }
       case 'open': console.log(`http://127.0.0.1:${PORT}/${o._[0] ? '#' + o._[0] : ''}`); break;
       case 'move': hubOp({ op: 'move', id: o._[0], folder: o._[1] || null }, dir); console.log('moved'); break;
       case 'icon': hubOp({ op: 'icon', id: o._[0], icon: o._[1] || null }, dir); console.log('icon set'); break;
-      case 'rename': hubOp({ op: 'rename', id: o._[0], title: o._.slice(1).join(' ') }, dir); console.log('renamed'); break;
+      case 'rename': hubOp({ op: 'rename', id: o._[0], title: o._.slice(1).join(' ') }, dir); renderInto(dir, o._[0]); console.log('renamed'); break;
       case 'pin': case 'unpin': case 'archive': case 'unarchive': case 'delete': case 'restore':
         hubOp({ op: cmd, id: o._[0] }, dir); console.log(`${cmd} ${o._[0]}`); break;
       case 'folder': {

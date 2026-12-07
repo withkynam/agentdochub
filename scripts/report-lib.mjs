@@ -281,14 +281,14 @@ function stampLine(st, now) {
   if (st && st.follows) parts.push(`follows: <a href="/#${esc(st.follows.id)}" target="_top">${esc(st.follows.title)}</a>`);
   return parts.join(' · ');
 }
-export function renderReport(md, { now = new Date(), template, strict = false, stamp = null, since = '', repoRoot, inline = false } = {}) {
+export function renderReport(md, { now = new Date(), template, strict = false, stamp = null, since = '', repoRoot, inline = false, displayTitle = '' } = {}) {
   const { meta, body } = parseFrontmatter(md.replace(/\r\n/g, '\n'));
   const { html: bodyHtml, headings, title, errors } = renderBody(body, { repoRoot });
   if (strict && errors.length) throw new BlockError(formatBlockErrors(errors));
   const html = since + bodyHtml;
   const tpl = template ?? fs.readFileSync(path.join(here, '..', 'templates', 'report.html'), 'utf8');
   const anchorSrc = fs.readFileSync(path.join(here, 'anchor.mjs'), 'utf8').replace(/^export /gm, '');
-  const t = meta.title || title || 'Report';
+  const t = displayTitle || meta.title || title || 'Report';
   const vals = {
     TITLE: esc(t),
     DATE: meta.date ? esc(meta.date) : stampLine(stamp, now),

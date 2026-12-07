@@ -11,7 +11,12 @@ export function applyChecklist(doc, op) {
   if (op && op.op === 'decide') {
     const id = clean(op.id);
     if (!id) throw new Error('decision id is required');
-    (doc.decisions ||= {})[id] = { choice: op.choice ? clean(op.choice) : null, at: new Date().toISOString() };
+    // actions: approve (the recommended option), pick (another option), edit (own text), ignore; choice null = undo
+    const action = ['approve', 'pick', 'edit', 'ignore'].includes(op.action) ? op.action : (op.choice ? 'pick' : null);
+    const e = { choice: op.choice ? clean(op.choice) : null, at: new Date().toISOString() };
+    if (action && (e.choice || action === 'ignore' || action === 'edit')) e.action = action;
+    if (action === 'edit') e.text = String(op.text || '').slice(0, 2000);
+    (doc.decisions ||= {})[id] = e;
     return doc;
   }
   if (!op || op.op !== 'check') throw new Error('checklist op must be {op:"check", list, item, done}');

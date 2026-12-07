@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Agent side of report comments.
 //   node comments.mjs list    <report.comments.json> [--all]
+//   node comments.mjs show    <report.comments.json> <threadId>   (one thread + the report text around it)
 //   node comments.mjs reply   <report.comments.json> <threadId> "text"
 //   node comments.mjs resolve <report.comments.json> <threadId>
 //   node comments.mjs reopen  <report.comments.json> <threadId>
 //   node comments.mjs purge   <report.comments.json>   (removes soft-deleted threads/messages for real)
+import fs from 'node:fs';
 import { load, applyToFile, localTime, purge } from './comments-store.mjs';
 
 const [cmd, file, ...rest] = process.argv.slice(2);
@@ -22,6 +24,17 @@ try {
       for (const m of t.messages.filter((x) => !x.deleted)) console.log(`  ${m.author} (${localTime(m.at)}): ${m.text.replace(/\n/g, '\n    ')}`);
       console.log('');
     }
+  } else if (cmd === 'show') {
+    // one thread with the report text around its quote: enough context, little noise
+    const t = load(file).threads.find((x) => x.id === rest[0]);
+    if (!t) die(`no comment ${rest[0]}`);
+    let md = '';
+    try { md = fs.readFileSync(file.replace(/comments\.json$/, 'report.md'), 'utf8'); } catch {}
+    const q = t.anchor.quote.replace(/^\[[^\]]*\]\s*/, ''), i = md.indexOf(q);
+    console.log(`[${t.id}] ${t.status}  #${t.anchor.headingId || '-'}${t.anchor.block ? `  block ${t.anchor.block}` : ''}${t.anchor.item ? `  item "${t.anchor.item}"` : ''}`);
+    console.log(`quote: "${t.anchor.quote}"`);
+    if (i >= 0) console.log(`context:\n  …${md.slice(Math.max(0, i - 300), i + q.length + 300).replace(/\n/g, '\n  ')}…`);
+    for (const m of t.messages.filter((x) => !x.deleted)) console.log(`${m.author} (${localTime(m.at)}): ${m.text}`);
   } else if (cmd === 'reply') {
     const [threadId, ...words] = rest;
     applyToFile(file, { op: 'reply', threadId, text: words.join(' '), author: 'claude' });

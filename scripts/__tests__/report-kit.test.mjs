@@ -243,7 +243,7 @@ test('sweep 1: phone nav peeks the sheet and scrolls the highlight above it', ()
 test('sweep 2+3: charts, diagrams and images take whole-block comments; no dead Comment button', async () => {
   assert.match(TPL, /function blockButtons\(\)/);
   assert.match(TPL, /figure\.chart:not\(\.checklist\):not\(\.decision\),main\.doc img/);
-  assert.match(TPL, /if\(!r\|\|!selOffsets\(r\)\.ok\)\{cbtn\.style\.display='none'/);
+  assert.match(TPL, /if\(!r\|\|!\(selOffsets\(r\)\.ok\|\|vizSel\(r\)\)\)\{cbtn\.style\.display='none'/);
   const doc = apply({ threads: [] }, { op: 'add', author: 'you', text: 'x', anchor: { headingId: 'h', quote: '[flow] Release', block: 'flow-release' } });
   assert.equal(doc.threads[0].anchor.block, 'flow-release');
 });
