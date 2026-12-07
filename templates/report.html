@@ -140,7 +140,7 @@ aside.margin{position:relative;padding-top:28px}
 .msg .who{font-weight:600;font-size:12.5px}.msg .who.claude{color:var(--acc)}.msg .at{color:var(--mut);font-size:11.5px;margin-left:6px}
 .msg .tx{white-space:pre-wrap;word-wrap:break-word;margin-top:2px}
 .msg .acts{display:flex;gap:2px;margin-left:-6px}
-.th textarea,#composer .th{box-shadow:0 0 0 2px var(--acc),var(--shadow)}#composerX{width:100%;font:inherit;font-size:16px;min-height:64px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);resize:vertical}
+#composer .th{box-shadow:0 0 0 2px var(--facc),var(--shadow)!important}#composerX{width:100%;font:inherit;font-size:16px;min-height:64px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);resize:vertical}
 .row{display:flex;gap:6px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
 .empty{font-size:13px;color:var(--mut);padding:8px 0}
 .mhead>*{white-space:nowrap}.nav{display:inline-flex;align-items:center;gap:2px;font-variant-numeric:tabular-nums}.nav #cpos{min-width:42px;text-align:center}.thh{display:flex;gap:6px;align-items:flex-start}.thh .q{flex:1;margin-bottom:6px}
@@ -168,6 +168,30 @@ figure.chart,main.doc p>img,.blk-host{position:relative}.blk-c{position:absolute
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{.top,nav.outline,aside.margin,#cbtn{display:none!important}.layout{display:block}.tbl{max-height:none;overflow:visible}}
 .viz-out{width:100%}.viz-on>.v-wide,.viz-on>.v-narrow,.viz-on>.donut,.viz-on>.hscroll,.viz-on>.legend,.viz-on>svg.spark{display:none!important}.viz-out svg{max-width:100%;height:auto}.chart-graph .viz-out,.chart-flow .viz-out,.chart-timeline .viz-out{overflow-x:auto;text-align:center}.vega-embed{width:100%}.vega-embed summary{display:none}
+:root{--sbg:#ebe6f8;--sfg:#2a2340;--smut:#6b6386;--shov:rgba(90,60,180,.08);--ssel:#ffffff;--sdiv:rgba(90,60,180,.16);--facc:#7b5cf0;--facc2:#9a82f7}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--sbg:#2b2640;--sfg:#eeeaf8;--smut:#a39cbd;--shov:rgba(255,255,255,.07);--ssel:rgba(255,255,255,.14);--sdiv:rgba(255,255,255,.12);--facc:#7c5cff;--facc2:#a48cff}}
+:root[data-theme="dark"]{--sbg:#2b2640;--sfg:#eeeaf8;--smut:#a39cbd;--shov:rgba(255,255,255,.07);--ssel:rgba(255,255,255,.14);--sdiv:rgba(255,255,255,.12);--facc:#7c5cff;--facc2:#a48cff}
+/* ---- Arc panel look shared with the hub sidebar: tinted surface, rounded inner cards, soft hover pills ---- */
+nav.outline{background:var(--sbg);color:var(--sfg);border-radius:14px;padding:10px 8px 14px!important}
+nav.outline .oh{color:var(--smut)!important;font-weight:600}
+nav.outline a{color:var(--sfg)!important;opacity:.82;border-left:none!important;border-radius:10px!important;padding:6px 10px 6px 24px!important;transition:background .15s}
+nav.outline a:hover{background:var(--shov)!important;opacity:1}
+nav.outline a.on{background:var(--ssel)!important;color:var(--sfg)!important;opacity:1;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+nav.outline a.on::before{content:'';position:absolute;left:10px;margin-top:6px;width:6px;height:6px;border-radius:50%;background:var(--facc)}
+nav.outline li{position:relative}nav.outline .car{color:var(--smut)}
+aside.margin{background:var(--sbg);color:var(--sfg);border-radius:14px;padding:0 8px 10px!important;align-self:start;min-height:120px}
+.mhead{background:var(--sbg)!important;color:var(--smut)!important;border-radius:14px 14px 0 0;padding:8px 6px!important;margin:0 -8px 8px;padding-left:14px!important;padding-right:10px!important;z-index:7!important;border-bottom:1px solid var(--sdiv);top:60px}
+html.in-hub .mhead{top:0}
+.mhead .ib,.mhead button{color:var(--smut)}
+.th{background:var(--ssel);border:1px solid var(--sdiv)!important;border-radius:12px!important;box-shadow:0 1px 2px rgba(0,0,0,.08)!important}
+.th.act{box-shadow:0 0 0 2px var(--facc),0 4px 16px rgba(0,0,0,.12)!important}
+.th:not(.act):not(.drafting)>.rin{display:none}.th.act>.rlink,.th.drafting>.rlink{display:none}
+.rlink{display:block;width:100%;text-align:left;margin-top:6px;padding:6px 10px;border:none;border-radius:10px;background:none;color:var(--smut);font:inherit;font-size:13px;cursor:text}.rlink:hover{background:var(--shov)}
+.rin textarea:focus{border-color:var(--facc)!important}
+#cmtBtn .count,.count{background:var(--facc)}
+@media (max-width:1100px){aside.margin{border-radius:14px 14px 0 0;padding:0 14px 20px!important}.mhead{margin:0 -14px 8px;padding-left:16px!important;top:0!important}}
+@media (max-width:1380px) and (min-width:1101px){nav.outline{background:var(--sbg)!important;border:none!important}}
+@media (max-width:900px){nav.outline{background:var(--sbg)!important;border-radius:0 0 14px 14px}}
 html.in-hub .top{display:none}html.in-hub nav.outline{top:8px!important}
 </style>
 </head>
@@ -341,7 +365,9 @@ var TZN={{TZ}},TZL={{TZL}};
       eb.onclick=function(){menu.hidden=true;var box=input('Edit…',function(v){api({op:'edit',threadId:t.id,messageId:m.id,text:v})},'Save',function(){box.replaceWith(tx);place()},m.text);box.classList.add('editing');tx.replaceWith(box);grow(box._ta);box._ta.focus({preventScroll:true});place()};
       db.onclick=function(){menu.hidden=true;if(confirm(t.messages.length>1?'Delete this message?':'Delete this comment thread?'))api({op:'delete',threadId:t.id,messageId:m.id})};
       c.appendChild(d)});
-    c.appendChild(input('Reply…',function(v){api({op:'reply',threadId:t.id,text:v,author:'you'})},'Reply'));
+    var rbox=input('Reply…',function(v){api({op:'reply',threadId:t.id,text:v,author:'you'})},'Reply');c.appendChild(rbox);
+    rbox._ta.addEventListener('input',function(){c.classList.toggle('drafting',!!rbox._ta.value.trim())});
+    var rl=el('button','rlink','Reply…');rl.type='button';rl.onclick=function(e){e.stopPropagation();focus(t.id,false);rbox._ta.focus({preventScroll:true})};c.appendChild(rl);
     c.addEventListener('click',function(e){if(!/BUTTON|TEXTAREA/.test(e.target.tagName))focus(t.id,true)});
     return c}
   function ordered(){var seen={},out=[];$$('mark.cm',doc).forEach(function(m){if(!seen[m.dataset.t]){seen[m.dataset.t]=1;out.push(m.dataset.t)}});return out}

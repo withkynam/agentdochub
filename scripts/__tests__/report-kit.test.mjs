@@ -255,3 +255,11 @@ test('sweep 6: the poll compares clean server data (marks kept apart)', () => {
   assert.doesNotMatch(TPL, /_mark/);
   assert.match(TPL, /marks\[t\.id\]=/);
 });
+test('panels: solid sticky comments header, quiet Reply link on inactive cards, Arc tinted panels', () => {
+  assert.match(TPL, /\.mhead\{background:var\(--sbg\)!important/);
+  assert.match(TPL, /\.th:not\(\.act\):not\(\.drafting\)>\.rin\{display:none\}/);
+  assert.match(TPL, /el\('button','rlink','Reply…'\)/);
+  assert.doesNotMatch(TPL, /\.th textarea,#composer/);
+  assert.match(TPL, /nav\.outline\{background:var\(--sbg\)/);
+  assert.match(TPL, /aside\.margin\{background:var\(--sbg\)/);
+});
