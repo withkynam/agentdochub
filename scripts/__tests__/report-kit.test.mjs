@@ -263,3 +263,11 @@ test('panels: solid sticky comments header, quiet Reply link on inactive cards, 
   assert.match(TPL, /nav\.outline\{background:var\(--sbg\)/);
   assert.match(TPL, /aside\.margin\{background:var\(--sbg\)/);
 });
+test('composer regression: the new-comment card always shows its input; quiet panels; full outline', () => {
+  assert.match(TPL, /#threads \.th:not\(\.act\):not\(\.drafting\)>\.rin\{display:none\}/);
+  assert.match(TPL, /el\('div','th act newc'\)/);
+  assert.match(TPL, /\.newc \.rin \.row\{display:flex!important\}/);
+  assert.match(TPL, /aside\.margin\{background:none!important/);
+  assert.match(TPL, /nav\.outline\{max-height:none!important;overflow:visible!important\}/);
+  assert.doesNotMatch(TPL, /lis\.forEach\(function\(l\)\{if\(l\._kids\)setOpen\(l,l===top\)\}\)/);
+});
