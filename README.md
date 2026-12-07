@@ -25,6 +25,21 @@ your machine, and it needs nothing but Node.
 
 Try the demo: `node scripts/hub.mjs add examples/demo-report.md --folder Demo`.
 
+## What you get
+
+- **Live hub.** Pages update on their own when your agent edits a report, replies to a comment or adds a tab.
+  A small toast says what changed ("Agent updated this report", "New reply on comment 3", "New tab: …").
+  Your scroll position, open sections, selection and any comment you are typing are kept. Template changes
+  hot-reload too. Server-sent events, with a 2-second poll as fallback.
+- **Tabs and folders like Arc.** Drag tabs between tabs, into folders or out to the top level; drag folders
+  to reorder them; works with a mouse and with a long press on a phone. Pin tabs to a Pinned section at the top.
+  Archived tabs and folders sit in a folded section at the bottom with Restore and Delete. A dot marks tabs
+  with changes you have not seen. Every change is a logged operation; nothing is lost.
+- **Comments like Google Docs.** Select text and press Comment, or hover any chart, diagram or image and
+  comment on the whole block. Reply, edit, resolve, reopen, step through with ↑/↓ (j/k).
+- **Charts and diagrams from plain JSON blocks**, drawn with Vega-Lite and Mermaid, light and dark.
+- **One search box** across every report (`/`).
+
 ## Comments
 
 Select any text on a report, press **Comment**, type. Reply, edit, resolve and reopen like Google Docs.

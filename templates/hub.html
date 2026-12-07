@@ -129,8 +129,30 @@ iframe{flex:1;width:100%;border:0;background:var(--bg)}
   applyMode();addEventListener('resize',applyMode);
   // ---------- data ----------
   function post(op){return fetch('hub',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(op)}).then(function(r){return r.json()}).then(function(d){if(d.error)throw new Error(d.error);set(d)}).catch(function(e){toast('Failed: '+e.message)})}
-  function set(d){var s=JSON.stringify(d);if(s===last)return;last=s;hub=d;draw();route()}
-  function poll(){if(dragId||menuEl)return;fetch('hub.json').then(function(r){return r.json()}).then(set).catch(function(){})}
+  // ---------- live: server events (SSE) with the 2 s poll as fallback ----------
+  var prevV=null,designPending=false;
+  function set(d){var s=JSON.stringify(d);if(s===last)return;last=s;var old=prevV;prevV={};
+    d.reports.forEach(function(r){prevV[r.id]=r.v});
+    if(old&&seen){d.reports.forEach(function(r){if(r.deleted)return;
+      if(!(r.id in old)){toast('New tab: '+r.title);return}
+      if(old[r.id]!==r.v){if(r.id===current)reloadFrame(designPending?'Design updated':'Agent updated this report');else{seen[r.id]=0;ls.set('seen',seen)}}})}
+    designPending=false;hub=d;draw();route()}
+  function fwin(){try{return frame.contentWindow}catch(e){return null}}
+  function reloadFrame(msg){var w=fwin();try{if(w&&w.__live)w.__live.save()}catch(e){}
+    var y=null;try{y=w.scrollY}catch(e){}frame.addEventListener('load',function once(){frame.removeEventListener('load',once);toast(msg)});
+    try{w.location.reload()}catch(e){frame.src=frame.src}}
+  window.__hubToast=function(t){toast(t)};
+  function hasDraft(){var w=fwin();try{return !!(w&&w.document.querySelector('#composer:not([hidden]) textarea, .th.drafting'))}catch(e){return false}}
+  var es=null;function connect(){if(!window.EventSource)return;try{es=new EventSource('events')}catch(e){return}
+    es.onmessage=function(m){var ev;try{ev=JSON.parse(m.data)}catch(e){return}
+      if(ev.type==='hub'||ev.type==='report'){poll(true)}
+      else if(ev.type==='design'){designPending=true;poll(true)}
+      else if(ev.type==='comments'||ev.type==='decisions'||ev.type==='checklist'){if(ev.id===current){var w=fwin();try{w.__live.refresh(ev.type)}catch(e){}}if(ev.type==='comments')poll(true);if(ev.id!==current&&ev.type==='comments'){seen[ev.id]=0;ls.set('seen',seen);last='';poll(true)}}
+      else if(ev.type==='hub-ui'){var go=function(){if(hasDraft()){setTimeout(go,3000);return}var w=fwin();try{if(w&&w.__live)w.__live.save()}catch(e){}try{sessionStorage.setItem('hub.toast','Design updated')}catch(e){}location.reload()};go()}};
+    es.onerror=function(){/* the 2 s poll keeps working; EventSource retries by itself */}}
+  connect();
+  try{var tt=sessionStorage.getItem('hub.toast');if(tt){sessionStorage.removeItem('hub.toast');setTimeout(function(){toast(tt)},600)}}catch(e){}
+  function poll(force){if(dragId||(menuEl&&!force))return;fetch('hub.json').then(function(r){return r.json()}).then(set).catch(function(){})}
   setInterval(poll,2000);
   var live=function(r){return !r.deleted};
   var folderOf=function(r){var f=hub.folders.find(function(x){return x.id===r.folder&&!x.deleted});return f||null};

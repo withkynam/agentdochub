@@ -9,7 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commentsPathFor, load, applyToFile } from './comments-store.mjs';
 import { hubDir, paths, loadHub, hubOp, topKeys } from './hub-store.mjs';
-import { reference } from './hub.mjs';
+import { reference, renderInto } from './hub.mjs';
+import { createLive, versionOf } from './live.mjs';
 import { config } from './config.mjs';
 import { VENDOR, vendorPath } from './viz.mjs';
 import { checklistPathFor, loadChecklist, checkToFile } from './checklist-store.mjs';
@@ -83,6 +84,7 @@ export function hubView(dir) {
   const h = loadHub(dir);
   h.top = topKeys(h);
   for (const r of h.reports) {
+    r.v = versionOf(dir, r.id);
     r.open = load(path.join(paths(dir).report(r.id), 'comments.json')).threads.filter((t) => t.status === 'open').length;
   }
   return h;
@@ -106,14 +108,16 @@ export function search(dir, q) {
   return out.sort((a, b) => a.score - b.score).slice(0, 30);
 }
 
-export function createHubServer(dir = hubDir()) {
-  return http.createServer((req, res) => {
+export function createHubServer(dir = hubDir(), { live = true } = {}) {
+  const lv = live ? createLive(dir, { render: renderInto }).start() : null;
+  const server = http.createServer((req, res) => {
     const send = sender(res);
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
     if (req.method === 'GET' && p === '/') return send(200, fs.readFileSync(path.join(here, '..', 'templates', 'hub.html'), 'utf8'), 'text/html');
     if (req.method === 'GET' && vendorRoute(p, res, send)) return;
     if (p === '/hub.json' && req.method === 'GET') return send(200, hubView(dir));
+    if (p === '/events' && req.method === 'GET') { if (!lv) return send(404, { error: 'live off' }); return lv.route(req, res); }
     if (p === '/search' && req.method === 'GET') return send(200, search(dir, url.searchParams.get('q') || ''));
     if (p === '/hub' && req.method === 'POST') {
       return readBody(req, (body) => {
@@ -142,6 +146,9 @@ export function createHubServer(dir = hubDir()) {
     }
     send(404, { error: 'not found' });
   });
+  server.on('close', () => lv && lv.stop());
+  server.live = lv;
+  return server;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

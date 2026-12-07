@@ -308,6 +308,7 @@ var TZN={{TZ}},TZL={{TZL}};
   if(/^https?:$/.test(location.protocol)&&cls.length){
     var clApply=function(d){cls.forEach(function(c){var s=((d.lists||{})[c.dataset.cl]||{})[c.dataset.item];if(s)c.checked=!!s.done});clCount()};
     fetch('checklist').then(function(r){return r.json()}).then(clApply).catch(function(){});
+    window.__clRefresh=function(){fetch('checklist').then(function(r){return r.json()}).then(clApply).catch(function(){})};
     cls.forEach(function(c){c.addEventListener('change',function(){fetch('checklist',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op:'check',list:c.dataset.cl,item:c.dataset.item,done:c.checked})}).then(function(r){return r.json()}).then(function(d){if(d.error){c.checked=!c.checked;alert('Not saved: '+d.error)}else clApply(d)}).catch(function(){c.checked=!c.checked;alert('Not saved (server down?)')})})});
     setInterval(function(){if(!document.hidden)fetch('checklist').then(function(r){return r.json()}).then(clApply).catch(function(){})},8000);
   } else cls.forEach(function(c){c.addEventListener('change',clCount)});
@@ -321,6 +322,7 @@ var TZN={{TZ}},TZL={{TZL}};
   if(decs.length){
     if(/^https?:$/.test(location.protocol)){
       fetch('decisions').then(function(r){return r.json()}).then(decApply).catch(function(){});
+      window.__decRefresh=function(){fetch('decisions').then(function(r){return r.json()}).then(decApply).catch(function(){})};
       $$('.dopt',doc).forEach(function(b){b.addEventListener('click',function(){var on=b.classList.contains('chosen');
         fetch('decisions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op:'decide',id:b.dataset.dec,choice:on?null:b.dataset.opt})}).then(function(r){return r.json()}).then(function(d){if(d.error)alert('Not saved: '+d.error);else decApply(d)}).catch(function(){alert('Not saved (server down?)')})})});
       setInterval(function(){if(!document.hidden)fetch('decisions').then(function(r){return r.json()}).then(decApply).catch(function(){})},8000);
@@ -453,8 +455,37 @@ var TZN={{TZ}},TZL={{TZL}};
     var who=el('div','mh');who.appendChild(el('span','av you','Y'));var nm=el('div','nm');nm.appendChild(el('span','who you','You'));who.appendChild(nm);c.appendChild(who);composer.appendChild(c);
     if(sheet()){composer.style.cssText='';openSheet(true)}else{var mt=margin.getBoundingClientRect().top;composer.style.cssText='position:absolute;left:0;right:0;z-index:6;top:'+Math.max(0,selTop-mt)+'px'}
     var box=input('Add a comment…',function(v){composer.hidden=true;api({op:'add',anchor:pending,text:v,author:'you'})},'Comment',function(){composer.hidden=true;place()});c.appendChild(box);box._ta.focus({preventScroll:true})}
+  // ---------- live: keep the reader's place across an in-place reload (scroll, open details, drafts, selection) ----------
+  var SKEY='rs:'+location.pathname;
+  function saveState(){var st={y:scrollY,open:[],replies:{},active:active};
+    $$('details',doc).forEach(function(d,i){if(d.open)st.open.push(i)});
+    if(!composer.hidden&&pending){var ta=composer.querySelector('textarea');st.draft={anchor:pending,text:ta?ta.value:''}}
+    $$('.th[data-t]',threadsEl).forEach(function(c){var ta=c.querySelector('.rin textarea');if(ta&&ta.value.trim())st.replies[c.dataset.t]=ta.value});
+    var fe=document.activeElement;if(fe&&fe.tagName==='TEXTAREA'){var fc=fe.closest('.th[data-t]');st.focus=fe.closest('#composer')?'composer':fc?fc.dataset.t:null;st.caret=fe.selectionStart}
+    var r=selInDoc();if(r){var o=selOffsets(r);if(o.ok)st.sel=makeAnchor(o.m.text,o.s,o.e,headingFor(o.m,o.s))}
+    try{sessionStorage.setItem(SKEY,JSON.stringify(st))}catch(e){}return st}
+  function restoreState(){var st;try{st=JSON.parse(sessionStorage.getItem(SKEY)||'null');sessionStorage.removeItem(SKEY)}catch(e){}if(!st)return;
+    var ds=$$('details',doc);(st.open||[]).forEach(function(i){if(ds[i])ds[i].open=true});
+    if(st.active){active=st.active;$$('.th',threadsEl).forEach(function(c){c.classList.toggle('act',c.dataset.t===st.active)})}
+    Object.keys(st.replies||{}).forEach(function(id){var c=$('.th[data-t="'+id+'"]',threadsEl),ta=c&&c.querySelector('.rin textarea');if(ta){ta.value=st.replies[id];c.classList.add('drafting');ta.dispatchEvent(new Event('input'))}});
+    if(st.draft){var top=0;openComposer(st.draft.anchor,top);var cta=composer.querySelector('textarea');if(cta){cta.value=st.draft.text;cta.dispatchEvent(new Event('input'))}
+      var m=model(),r=findAnchor(m.text,st.draft.anchor,m.secs),mk=r&&wrap(r.start,r.end,{id:'draft',status:'open'});if(mk&&!sheet()){composer.style.top=Math.max(0,mk.getBoundingClientRect().top-margin.getBoundingClientRect().top)+'px'}}
+    place();scrollTo(0,st.y||0);
+    if(st.sel){var m2=model(),r2=findAnchor(m2.text,st.sel,m2.secs);if(r2){var a=locate(m2,r2.start),b=locate(m2,r2.end);if(a&&b){var rg=document.createRange();rg.setStart(a.n,a.o);rg.setEnd(b.n,b.o);getSelection().removeAllRanges();getSelection().addRange(rg);showBtn()}}}
+    if(st.focus){var host=st.focus==='composer'?composer:$('.th[data-t="'+st.focus+'"]',threadsEl),t=host&&host.querySelector('textarea');
+      if(t){t.focus({preventScroll:true});try{t.setSelectionRange(st.caret,st.caret)}catch(e){}}}}
+  function locate(m,off){for(var i=0;i<m.nodes.length;i++){var s=m.starts[i],e=s+m.nodes[i].nodeValue.length;if(off>=s&&off<=e)return {n:m.nodes[i],o:off-s}}return null}
+  function hubToast(t){try{if(window.parent!==window&&window.parent.__hubToast)window.parent.__hubToast(t)}catch(e){}}
+  function refreshComments(){fetch('comments').then(function(r){return r.json()}).then(function(d){d=clean(d);if(JSON.stringify(d)===JSON.stringify(state))return;
+      var before={};state.threads.forEach(function(t){before[t.id]=t.messages.length});var msg='';
+      d.threads.forEach(function(t){if(!(t.id in before))msg=msg||'New comment';else if(t.messages.length>before[t.id]){var o=ordered(),i=o.indexOf(t.id);msg=msg||('New reply on comment '+(i+1))}});
+      state=d;var dr={},fe=document.activeElement,fid=null,car=0;$$('.th[data-t]',threadsEl).forEach(function(c){var ta=c.querySelector('.rin textarea');if(ta&&ta.value)dr[c.dataset.t]=ta.value;if(ta&&ta===fe){fid=c.dataset.t;car=ta.selectionStart}});
+      render(true);Object.keys(dr).forEach(function(id){var c=$('.th[data-t="'+id+'"]',threadsEl),ta=c&&c.querySelector('.rin textarea');if(ta){ta.value=dr[id];c.classList.add('drafting');ta.dispatchEvent(new Event('input'))}});
+      if(fid){var fc=$('.th[data-t="'+fid+'"]',threadsEl),ft=fc&&fc.querySelector('.rin textarea');if(ft){ft.focus({preventScroll:true});try{ft.setSelectionRange(car,car)}catch(e){}}}
+      place();if(msg)hubToast(msg)}).catch(function(){})}
+  window.__live={save:saveState,refresh:function(k){if(k==='comments')refreshComments();else if(k==='decisions'&&window.__decRefresh)window.__decRefresh();else if(k==='checklist'&&window.__clRefresh)window.__clRefresh()}};
   blockButtons();
-  api();setInterval(function(){if(!editingNow()&&!document.hidden)fetch('comments').then(function(r){return r.json()}).then(function(d){d=clean(d);if(JSON.stringify(d)!==JSON.stringify(state)){state=d;render()}}).catch(function(){})},8000);
+  api().then(restoreState);setInterval(function(){if(!editingNow()&&!document.hidden)fetch('comments').then(function(r){return r.json()}).then(function(d){d=clean(d);if(JSON.stringify(d)!==JSON.stringify(state)){state=d;render()}}).catch(function(){})},8000);
 })();
 </script>
 <script>

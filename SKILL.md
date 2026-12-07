@@ -36,6 +36,9 @@ node scripts/hub.mjs list                   # ids, folders, open comment counts
 If the hub is not running, start it: `node scripts/serve-report.mjs --hub` (http://127.0.0.1:4790/).
 Give the user the link printed by `hub.mjs add`.
 
+The hub is live: when you add or update a report, or reply to a comment, open pages refresh on their own
+(keeping the reader's scroll and drafts). No need to tell the user to reload.
+
 Charts render with Vega-Lite and diagrams with Mermaid (vendored, served by the hub, no network).
 Opened as a plain file, the page falls back to built-in SVG drawings.
 
