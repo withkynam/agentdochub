@@ -12,6 +12,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 import { config } from './config.mjs';
+import { isMain } from './is-main.mjs';
 export const LABEL = config.launchdLabel;
 const home = os.homedir();
 export const PLIST = path.join(home, 'Library', 'LaunchAgents', `${LABEL}.plist`);
@@ -20,7 +21,9 @@ const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export function plist({ repo, port = 4790, node = process.execPath, storeDir }) {
   // this copy of the kit serves; --repo is only the working directory (file links resolve against it)
-  const script = path.join(path.dirname(new URL(import.meta.url).pathname), 'serve-report.mjs');
+  // keep the path as invoked (e.g. ~/.report-hub-kit/current/...), so switching the symlink ships a new version
+  const self = process.argv[1] && /hub-autostart\.mjs$/.test(process.argv[1]) ? path.resolve(process.argv[1]) : new URL(import.meta.url).pathname;
+  const script = path.join(path.dirname(self), 'serve-report.mjs').replace(/(\.report-hub-kit\/)[^/]+\//, '$1current/');
   const env = { PATH: `${path.dirname(node)}:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin`, HOME: home };
   if (storeDir) env.REPORT_HUB_DIR = storeDir;
   const args = [node, script, '--hub', '--port', String(port)];
@@ -51,7 +54,7 @@ ${Object.entries(env).map(([k, v]) => `    <key>${k}</key><string>${xml(v)}</str
 const uid = () => process.getuid();
 const lc = (...a) => { try { return execFileSync('launchctl', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return e.stdout || e.message; } };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, ...rest] = process.argv.slice(2);
   const opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : d; };
   if (cmd === 'install') {

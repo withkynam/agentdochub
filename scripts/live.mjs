@@ -2,9 +2,11 @@
 // Polls file mtimes (portable, no native watchers). Events:
 //   {type:'hub'}                 hub.json changed (tabs, folders, order)
 //   {type:'report', id}          report.html changed (agent re-rendered, or report.md edited -> re-rendered here)
-//   {type:'comments'|'decisions'|'checklist', id}
+//   {type:'comments'|'decisions'|'checklist'|'highlights', id}
 //   {type:'design'}              template / renderer changed -> every report re-rendered
 //   {type:'hub-ui'}              the hub page itself changed
+//   {type:'reads', id}           reply read markers changed
+//   {type:'needs-you'}           once per tick when any input of GET /needs-you changed (refetch it)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +22,7 @@ export function snapshot(dir, extra = {}) {
   for (const r of loadHub(dir).reports) {
     if (r.deleted) continue;
     const d = paths(dir).report(r.id);
-    s.r[r.id] = { html: mt(path.join(d, 'report.html')), md: mt(path.join(d, 'report.md')), comments: mt(path.join(d, 'comments.json')), decisions: mt(path.join(d, 'decisions.json')), checklist: mt(path.join(d, 'checklist.json')) };
+    s.r[r.id] = { html: mt(path.join(d, 'report.html')), md: mt(path.join(d, 'report.md')), comments: mt(path.join(d, 'comments.json')), decisions: mt(path.join(d, 'decisions.json')), checklist: mt(path.join(d, 'checklist.json')), highlights: mt(path.join(d, 'highlights.json')), reads: mt(path.join(d, 'reads.json')) };
   }
   return Object.assign(s, extra);
 }
@@ -36,7 +38,7 @@ export function diff(a, b) {
     const o = a.r[id];
     if (!o) continue; // a new tab arrives with the hub event
     if (o.html !== n.html) ev.push({ type: 'report', id });
-    for (const k of ['comments', 'decisions', 'checklist']) if (o[k] !== n[k]) ev.push({ type: k, id });
+    for (const k of ['comments', 'decisions', 'checklist', 'highlights', 'reads']) if (o[k] !== undefined && o[k] !== n[k]) ev.push({ type: k, id });
   }
   return ev;
 }
@@ -58,6 +60,7 @@ export function createLive(dir, { render, every = 600 } = {}) {
       for (const id of all) if (!ev.find((e) => e.type === 'report' && e.id === id)) ev.push({ type: 'report', id });
     }
     last = cur;
+    if (ev.some((e) => ['hub', 'report', 'comments', 'decisions', 'reads'].includes(e.type))) ev.push({ type: 'needs-you' });
     for (const e of ev) send(e);
   }
   return {

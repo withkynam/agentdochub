@@ -131,7 +131,7 @@ One place for all reports, shared by every agent session and checkout (outside g
 |---|---|
 | Store | `~/agent-reports/` by default (settings: `scripts/config.mjs`; env `REPORT_HUB_DIR`, `REPORT_HUB_PORT`, `REPORT_TZ`, `REPORT_AUTHOR`, or a `report-kit.config.json` next to SKILL.md) |
 | Tabs, folders, order | `hub.json`; every change also appended to `hub.log.jsonl` |
-| One report | `reports/<id>/report.md, report.html, comments.json, comments.log.jsonl, meta.json` |
+| One report | `reports/<id>/report.md, report.html, comments.json, comments.log.jsonl, highlights.json, meta.json` |
 | Page | `serve-report.mjs --hub`, port 4790; link to one report: `http://127.0.0.1:4790/#<id>` |
 
 1. Write `report.md`. Run `hub.mjs add report.md --folder "<Area>"`. The tab appears in the open hub within 2 s.
@@ -147,6 +147,22 @@ One place for all reports, shared by every agent session and checkout (outside g
 7. Search box at the top of the sidebar (key `/`) searches titles and text of every report.
 8. Auto-start at login: `node scripts/hub-autostart.mjs install [--repo <checkout>]` (`status`, `uninstall`); macOS only; log in `~/Library/Logs/`.
 9. Each report keeps its own comments. "read my comments" = `hub.mjs list`, then `comments.mjs list` per report.
+
+## 3c. Highlights
+
+Readers mark text or an element detail in one of 5 colours: yellow, green, blue, pink, purple.
+
+| Thing | Where |
+|---|---|
+| Data | `highlights.json` next to `comments.json` (single file: `<name>.highlights.json`): `{highlights:[{id, anchor, color, context?, threadId?, at, deleted?}]}`; `anchor` is the comment anchor |
+| Log | `highlights.log.jsonl`, one line per op, never rewritten |
+| Page API | `GET /r/<id>/highlights`; `POST` one op: `add {anchor, color, context?}`, `recolor {id, color}`, `note {id, text}`, `remove {id}`, `restore {id}`. Whole files are refused |
+| Read them | `node scripts/highlights.mjs list <highlights.json> [--color pink] [--all]` (report order, by section) |
+
+- `note` turns a highlight into a comment thread with the same anchor (its `threadId`); later notes reply to that thread.
+  Answer it like any comment (`comments.mjs reply`).
+- Remove is soft: `highlights.mjs restore <file> <id>` brings it back.
+- The copied reference (`hub.mjs ref`, "Send to agent") lists up to 10 highlights after the comments.
 
 ## 4. Comments page keys
 
@@ -185,3 +201,21 @@ One place for all reports, shared by every agent session and checkout (outside g
 - [ ] Commenting never moves the page.
 - [ ] Never lose a comment: one action per request, append-only log, soft delete, purge only by CLI.
 - [ ] Anchors survive re-rendering (quote + context + heading id).
+
+## Needs you (hub list of what waits on the user)
+
+`scripts/needs-you.mjs` builds one list across every live (not archived, not deleted) report, newest first.
+Each item: `{kind, report, title, owner, text (one line), at (ISO), target:{type, id}}`.
+
+| kind | shows when | drops off when |
+|---|---|---|
+| `reply` | an open thread's newest message is from `claude` | the user reads it (`reads.json` count >= claude messages), or the thread is resolved |
+| `decision` | a `decision` card has no choice and no action in `decisions.json` | any decide action (approve, pick, edit, ignore) |
+| `new-report` | the report was never opened | hub op `{op:'opened', id}`, or the id is in the page's `seen` list |
+| `callout` | a `> [!needs-you] ...` callout | hub op `{op:'handled', id, key}` (key = `target.id`), or a resolved comment thread whose quote is inside the callout text |
+
+Hub server: `GET /needs-you[?seen=id1,id2]` returns `{count, items}`. `POST /needs-you` takes one op:
+`{op:'opened', id}`, `{op:'handled', id, key}`, `{op:'unhandled', id, key}` (hub ops, logged in `hub.log.jsonl`) or
+`{op:'read', id, threadId}` (writes `<report>/reads.json`, logged in `reads.log.jsonl`); it answers with the new list.
+Live events: `{type:'needs-you'}` after any hub, report, comments, decisions or reads change; refetch the list then.
+Agents: `node scripts/needs-you.mjs list [--json]` answers "what is the user waiting on?".

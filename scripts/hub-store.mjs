@@ -138,6 +138,10 @@ export function applyHub(h, op) {
       } else placeAfter(h, r, null);
       return h;
     }
+    // needs-you: the user opened a report / handled a [!needs-you] callout (key = calloutKey of its text)
+    case 'opened': { const r = findR(h, op.id); if (!r.opened) r.opened = new Date().toISOString(); return h; }
+    case 'handled': { const r = findR(h, op.id); const k = String(op.key || '').replace(/[^a-f0-9]/g, '').slice(0, 16); if (!k) throw new Error('handled needs key'); (r.handled ||= {})[k] = new Date().toISOString(); return h; }
+    case 'unhandled': { const r = findR(h, op.id); if (r.handled) delete r.handled[String(op.key)]; return h; }
     case 'pin': findR(h, op.id).pinned = true; return h;
     case 'unpin': delete findR(h, op.id).pinned; return h;
     case 'archive': findR(h, op.id).archived = true; return h;

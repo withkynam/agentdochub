@@ -33,10 +33,25 @@ test('hub: icon picker attached to the icon, current icon highlighted; rename in
   assert.match(HUB, /'pe'\+\(x\.e===cur\?' sel':''\)/);
   assert.match(HUB, /function inlineRename\(kind,obj,labelEl\)/);
   assert.match(HUB, /list\.querySelector\('input\.rn'\)\)return;/);
-  assert.match(HUB, /#copyRef,#newTab,#hubNeed \.lbl\{display:none!important\}/);
+  assert.match(HUB, /#copyRef \.lbl,#focusBtn \.lbl,#sendBtn \.lbl\{display:none!important\}/);
+  assert.doesNotMatch(HUB + REP, /dense/);
   assert.doesNotMatch(HUB, /prompt\('Rename/);
 });
 test('sidebar never shows ✕: tabs archive with a tray icon', () => {
   assert.doesNotMatch(HUB, /✕/);
   assert.match(HUB, /x\.title='Archive'/);
+});
+
+test('comments bar: Comments count jumps to the first card; need-you lives there; ? key help', () => {
+  assert.match(REP, /id="cjump"[\s\S]*id="needBtn"[\s\S]*id="cfilter"/);
+  assert.match(REP, /\$\('#cjump'\)\.onclick=function\(\)\{var o=ordered\(\);if\(!o\.length\)return;navKeep=sheet\(\);focus\(o\[0\],true\)/);
+  assert.match(REP, /id="keysBtn"/);
+});
+test('generated commands use the stable current path', async () => {
+  const { stablePath } = await import('../agent-link.mjs');
+  assert.equal(stablePath('/u/.report-hub-kit/abc12/k/scripts/comments.mjs'), '/u/.report-hub-kit/current/k/scripts/comments.mjs');
+});
+test('the report knows it is inside the hub by a stable marker, not by a header button', () => {
+  assert.match(HUB, /<html[^>]*data-report-hub/);
+  assert.match(REP, /hasAttribute\("data-report-hub"\)/);
 });

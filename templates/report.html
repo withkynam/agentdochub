@@ -244,7 +244,6 @@ nav.outline a .ometa{display:block;margin-top:1px;font-size:11px;font-weight:400
 figure.decision.flash{box-shadow:0 0 0 3px var(--facc),var(--shadow)!important;transition:box-shadow .3s}
 html.focus nav.outline,html.focus aside.margin{display:none!important}
 html.focus .layout{grid-template-columns:minmax(0,760px)!important;justify-content:center}
-html.dense .tbl td,html.dense .tbl th{padding:3px 8px!important;font-size:13px}html.dense main.doc{line-height:1.5}
 @media print{#readbar,.blk-c,.blk-badges,.dacts,#needBtn,#pdfBtn,.copy{display:none!important}html:not(.pc) mark.cm{background:none!important}#printComments{page-break-before:always}
  #printComments .pcm{margin:0 0 12px;break-inside:avoid}#printComments .pq{font-weight:600;font-size:13px}#printComments .pmsg{font-size:13px;margin-left:14px}
  main.doc{max-width:none}figure.chart,.decision,.kpi{break-inside:avoid}}
@@ -279,16 +278,22 @@ html.focus main.doc{width:100%;max-width:760px;margin:0 auto}
 .dopt b,.dopt .dnote{-webkit-user-select:text;user-select:text}
 .viz-out .cm-hit rect,.viz-out .cm-hit polygon,.viz-out .cm-hit path.basic,.viz-out .cm-hit .label-container{stroke:var(--facc)!important;stroke-width:2.5px!important}
 .viz-out .cm-hit{cursor:pointer}.viz-out text.cm-hit,.viz-out .cm-hit text{fill:var(--facc)!important;font-weight:700}
+.mj{font:inherit;font-size:11.5px;font-weight:600;min-height:24px;padding:0 9px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--fg);cursor:pointer;white-space:nowrap}.mj:hover{border-color:var(--facc)}.mj b{font-variant-numeric:tabular-nums}
+.mj.need{border-color:var(--swatch);background:var(--mid);color:var(--midf)}
+.mhead .keys{min-width:24px;min-height:24px;border-radius:12px;font-weight:700;font-size:12px}
+.keyhelp{position:absolute;right:6px;top:100%;z-index:20;min-width:240px;background:var(--card);border:1px solid var(--bd);border-radius:10px;box-shadow:var(--shadow);padding:8px 10px;font-size:12.5px;color:var(--fg)}
+.keyhelp .kr{display:flex;gap:10px;align-items:center;padding:3px 0}.keyhelp kbd{min-width:52px;font:600 11.5px ui-monospace,Menlo,monospace;background:var(--dir);border:1px solid var(--bd);border-radius:5px;padding:1px 6px;text-align:center}
+#cfab{display:none}
+@media (max-width:1100px){html.in-hub #cfab{display:inline-flex;position:fixed;right:14px;bottom:16px;z-index:44;align-items:center;gap:4px;font:inherit;font-size:14px;font-weight:600;min-height:42px;padding:0 14px;border-radius:21px;border:1px solid var(--bd);background:var(--card);color:var(--fg);box-shadow:var(--shadow);cursor:pointer}html.in-hub aside.margin.open~#cfab{display:none}}
 html.in-hub .top{display:none}@media (min-width:1381px){html.in-hub nav.outline{top:8px!important}}
 </style>
 </head>
 <body>
-<script>try{if(window.top!==window&&window.parent.document.getElementById("hubCmt"))document.documentElement.classList.add("in-hub")}catch(e){}</script>
+<script>try{if(window.top!==window&&window.parent.document.documentElement.hasAttribute("data-report-hub"))document.documentElement.classList.add("in-hub")}catch(e){}</script>
 <header class="top">
   <button class="btn" id="outlineBtn" aria-controls="outline">Outline</button>
   <div class="t">{{TITLE}}</div>
   <span class="note" id="cnote" hidden>Open with serve-report to comment</span>
-  <button class="btn need" id="needBtn" hidden title="Decisions that still need you (key n jumps to the next)"><b>0</b> need you</button>
   <button class="btn" id="pdfBtn" title="Save as PDF (print layout)">PDF</button>
   <button class="btn" id="cmtBtn" hidden>Comments<span class="count" id="ccount">0</span></button>
 </header>
@@ -300,7 +305,7 @@ html.in-hub .top{display:none}@media (min-width:1381px){html.in-hub nav.outline{
     {{BODY}}
   </main>
   <aside class="margin" id="margin" hidden>
-    <div class="mhead"><span class="chips" id="cfilter" role="tablist" aria-label="Show comments"><button class="chip" data-f="open" role="tab">Open <b>0</b></button><button class="chip" data-f="unread" role="tab">Unread <b>0</b></button><button class="chip" data-f="resolved" role="tab">Resolved <b>0</b></button><button class="chip" data-f="all" role="tab">All <b>0</b></button></span><span class="nav"><button class="ib" id="cprev" title="Previous comment (k or Alt+↑)" aria-label="Previous comment">↑</button><span id="cpos">0 / 0</span><button class="ib" id="cnext" title="Next comment (j or Alt+↓)" aria-label="Next comment">↓</button></span><button class="btn link" id="closeSheet">Close</button></div>
+    <div class="mhead"><button class="mj" id="cjump" title="Go to the first comment">💬 <b id="cjumpN">0</b></button><button class="mj need" id="needBtn" hidden title="Decisions that still need you (n jumps to the next)"><b>0</b> need you</button><span class="chips" id="cfilter" role="tablist" aria-label="Show comments"><button class="chip" data-f="open" role="tab">Open <b>0</b></button><button class="chip" data-f="unread" role="tab">Unread <b>0</b></button><button class="chip" data-f="resolved" role="tab">Resolved <b>0</b></button><button class="chip" data-f="all" role="tab">All <b>0</b></button></span><span class="nav"><button class="ib" id="cprev" title="Previous comment (k or Alt+↑)" aria-label="Previous comment">↑</button><span id="cpos">0 / 0</span><button class="ib" id="cnext" title="Next comment (j or Alt+↓)" aria-label="Next comment">↓</button></span><button class="ib keys" id="keysBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button><button class="btn link" id="closeSheet">Close</button></div>
     <div id="composer" hidden></div>
     <div id="threads"></div>
   </aside>
@@ -438,8 +443,8 @@ var TZN={{TZ}},TZL={{TZL}};
     return first}
   function render(force){
     if(!force&&editingNow())return;editing=false;unmark();var open=state.threads.filter(function(t){return t.status==='open'}).length;
-    $('#ccount').textContent=open;var cnt={open:open,unread:state.threads.filter(isUnread).length,resolved:state.threads.filter(function(t){return t.status==='resolved'}).length,all:state.threads.length};
-    $$('#cfilter .chip').forEach(function(b){b.querySelector('b').textContent=cnt[b.dataset.f];b.classList.toggle('on',b.dataset.f===cf);b.setAttribute('aria-selected',b.dataset.f===cf)});
+    $('#ccount').textContent=open;if(window.__fab)window.__fab(open);var cnt={open:open,unread:state.threads.filter(isUnread).length,resolved:state.threads.filter(function(t){return t.status==='resolved'}).length,all:state.threads.length};
+    $('#cjumpN').textContent=open;$$('#cfilter .chip').forEach(function(b){b.querySelector('b').textContent=cnt[b.dataset.f];b.classList.toggle('on',b.dataset.f===cf);b.setAttribute('aria-selected',b.dataset.f===cf)});
     threadsEl.innerHTML='';var vis=state.threads.filter(inFilter);
     marks={};vis.forEach(function(t){var m=model(),r=t.anchor.block?null:findAnchor(m.text,t.anchor,m.secs);marks[t.id]=t.anchor.block?(t.anchor.inner?vizMark(t):blockMark(t)):(r?wrap(r.start,r.end,t):null)});
     if(!vis.length)threadsEl.innerHTML='<div class="empty">'+(cf==='open'||!state.threads.length?'Select any text in the report, then press Comment.':'Nothing here.')+'</div>';
@@ -514,6 +519,15 @@ var TZN={{TZ}},TZL={{TZL}};
   function ordered(){var seen={},out=[];$$('mark.cm',doc).forEach(function(m){if(!seen[m.dataset.t]){seen[m.dataset.t]=1;out.push(m.dataset.t)}});return out}
   function updPos(){var o=ordered(),i=o.indexOf(active);$('#cpos').textContent=(i<0?0:i+1)+' / '+o.length}
   var navKeep=false;function step(d){navKeep=true;setTimeout(function(){navKeep=false},0);var o=ordered();if(!o.length)return;var i=o.indexOf(active);i=i<0?(d>0?0:o.length-1):(i+d+o.length)%o.length;focus(o[i],true);if(sheet())openSheet(true,true);var c=$('.th[data-t="'+o[i]+'"]',threadsEl);if(c&&sheet())c.scrollIntoView({block:'nearest'})}
+  // Comments count: go to the FIRST comment card (scroll to it and open it)
+  $('#cjump').onclick=function(){var o=ordered();if(!o.length)return;navKeep=sheet();focus(o[0],true);navKeep=false;var c=$('.th[data-t="'+o[0]+'"]',threadsEl);if(c)c.scrollIntoView({block:'nearest'})};
+  var fab=document.createElement('button');fab.id='cfab';fab.type='button';fab.title='Comments';fab.innerHTML='💬 <b>0</b>';fab.onclick=function(){openSheet(true)};document.body.appendChild(fab);
+  window.__fab=function(n){fab.querySelector('b').textContent=n};
+  $('#keysBtn').onclick=function(e){e.stopPropagation();toggleKeys()};
+  function toggleKeys(){var k=$('#keyHelp');if(k){k.remove();return}k=el('div','keyhelp');k.id='keyHelp';
+    [['n','next decision that needs you'],['↓ / j','next comment in this filter'],['↑ / k','previous comment'],['f','focus mode'],['/','search reports (hub)'],['?','this help']].forEach(function(r){var row=el('div','kr');row.appendChild(el('kbd',null,r[0]));row.appendChild(el('span',null,r[1]));k.appendChild(row)});
+    k.onclick=function(){k.remove()};$('.mhead').appendChild(k)}
+  document.addEventListener('keydown',function(e){var tg=e.target.tagName;if(tg==='TEXTAREA'||tg==='INPUT'||e.metaKey||e.ctrlKey||e.altKey)return;if(e.key==='?'){e.preventDefault();toggleKeys()}if(e.key==='Escape'){var k=$('#keyHelp');if(k)k.remove()}});
   $('#cprev').onclick=function(){step(-1)};$('#cnext').onclick=function(){step(1)};
   document.addEventListener('keydown',function(e){var tg=e.target.tagName;if(tg==='TEXTAREA'||tg==='INPUT'||e.metaKey||e.ctrlKey)return;
     if((e.altKey&&e.key==='ArrowDown')||(!e.altKey&&e.key==='j')){e.preventDefault();step(1)}else if((e.altKey&&e.key==='ArrowUp')||(!e.altKey&&e.key==='k')){e.preventDefault();step(-1)}});
@@ -685,7 +699,6 @@ var TZN={{TZ}},TZL={{TZL}};
   window.__nextNeed=nextNeed;if(need)need.onclick=nextNeed;window.__needYou();
   // ---- focus mode + density (density is set from the hub and remembered) ----
   window.__focus=function(on){root.classList.toggle('focus',on==null?!root.classList.contains('focus'):!!on);if(window.__placeCards)window.__placeCards()};
-  root.classList.toggle('dense',!!ls('dense'));window.__dense=function(on){root.classList.toggle('dense',!!on)};
   document.addEventListener('keydown',function(e){var tg=(e.target.tagName||'');if(/TEXTAREA|INPUT|SELECT/.test(tg)||e.target.isContentEditable||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.key==='n'){e.preventDefault();nextNeed()}
     else if(e.key==='f'){e.preventDefault();try{if(inHub&&window.parent.__hubFocus){window.parent.__hubFocus();return}}catch(x){}window.__focus()}});

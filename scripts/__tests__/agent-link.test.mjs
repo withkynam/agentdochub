@@ -117,3 +117,27 @@ test('rename is a hub op; the report page title follows it; report.md is untouch
   assert.equal(loadHub(dir).reports[0].icon, '🚀');
   srv.close();
 });
+
+test('inbox marker: created on push, removed once everything is delivered; install prints gated, stable-path commands', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mark-'));
+  writeSessionMap(dir, [{ sessionId: 's-9', name: 'owner m' }]);
+  pushInbox(dir, 'owner m', 'msg');
+  const marker = path.join(dir, 'inbox', '.pending');
+  assert.ok(fs.existsSync(marker));
+  execFileSync('node', [path.join(here, '..', 'inbox-hook.mjs')], { input: JSON.stringify({ session_id: 's-9', hook_event_name: 'UserPromptSubmit' }), encoding: 'utf8', env: { ...process['env'], REPORT_HUB_DIR: dir } });
+  assert.ok(!fs.existsSync(marker));
+  const fake = path.join(os.homedir(), '.report-hub-kit', 'abc123', 'k', 'scripts', 'inbox-hook.mjs');
+  const out = execFileSync('node', ['-e', `process.argv[1]=${JSON.stringify(fake)};process.argv[2]='install';import(${JSON.stringify(path.join(here, '..', 'inbox-hook.mjs'))})`], { encoding: 'utf8', env: { ...process['env'], REPORT_HUB_DIR: dir } });
+  assert.match(out, /test -e \\".*inbox\/\.pending\\" && node \\".*\.report-hub-kit\/current\/k\/scripts\/inbox-hook\.mjs\\" \|\| true/);
+  assert.match(out, /"PostToolUse"[\s\S]*"UserPromptSubmit"[\s\S]*"Stop"/);
+});
+
+test('CLI scripts run when started through a symlinked kit folder (~/.report-hub-kit/current)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sym-'));
+  fs.symlinkSync(path.join(here, '..', '..'), path.join(tmp, 'kit'));
+  const out = execFileSync('node', [path.join(tmp, 'kit', 'scripts', 'hub.mjs'), 'list'], { encoding: 'utf8', env: { ...process['env'], REPORT_HUB_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'symstore-')) } });
+  assert.equal(typeof out, 'string');
+  let usage = '';
+  try { execFileSync('node', [path.join(tmp, 'kit', 'scripts', 'hub.mjs')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { usage = String(e.stderr); }
+  assert.match(usage, /usage: hub\.mjs/);
+});

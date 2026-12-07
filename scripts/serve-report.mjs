@@ -17,6 +17,9 @@ function ownerOf(dir, r) { if (r.owner) return r.owner; try { return JSON.parse(
 import { config } from './config.mjs';
 import { VENDOR, vendorPath } from './viz.mjs';
 import { checklistPathFor, loadChecklist, checkToFile } from './checklist-store.mjs';
+import { isMain } from './is-main.mjs';
+import { highlightsPathFor, load as loadHighlights, applyToFile as applyHighlight } from './highlights-store.mjs';
+import { needsYou, readOp } from './needs-you.mjs';
 
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 function checklistRoute(req, send, file) {
@@ -66,6 +69,19 @@ function commentsRoute(req, send, file, onOp) {
   });
 }
 
+// Highlights: GET the file, POST one op ({op:add|recolor|note|remove|restore, ...}); never a whole file.
+function highlightsRoute(req, send, file) {
+  if (req.method === 'GET') return send(200, loadHighlights(file));
+  if (req.method !== 'POST') return send(405, { error: 'method' });
+  readBody(req, (body) => {
+    try {
+      const op = JSON.parse(body);
+      if (!op || typeof op.op !== 'string' || 'highlights' in op || 'threads' in op) throw new Error('send one op, not a file');
+      send(200, applyHighlight(file, op));
+    } catch (e) { send(400, { error: e.message }); }
+  });
+}
+
 export function createServer(reportPath) {
   const file = commentsPathFor(reportPath);
   return http.createServer((req, res) => {
@@ -76,6 +92,7 @@ export function createServer(reportPath) {
     }
     if (req.method === 'GET' && vendorRoute(url.pathname, res, send)) return;
     if (url.pathname === '/comments') return commentsRoute(req, send, file);
+    if (url.pathname === '/highlights') return highlightsRoute(req, send, highlightsPathFor(reportPath));
     if (url.pathname === '/checklist') return checklistRoute(req, send, checklistPathFor(file));
     if (url.pathname === '/decisions') return checklistRoute(req, send, file.replace(/comments\.json$/, 'decisions.json'));
     if (req.method === 'GET' && !url.pathname.includes('..')) return sendFile(res, send, path.join(path.dirname(reportPath), decodeURIComponent(url.pathname)));
@@ -83,7 +100,7 @@ export function createServer(reportPath) {
   });
 }
 
-const HUB_OPS = new Set(['icon', 'rename', 'move', 'pin', 'unpin', 'archive', 'unarchive', 'delete', 'restore', 'owner', 'folder-icon', 'folder-add', 'folder-move', 'folder-restore', 'folder-rename', 'folder-archive', 'folder-unarchive', 'folder-delete']);
+const HUB_OPS = new Set(['icon', 'rename', 'move', 'pin', 'unpin', 'archive', 'unarchive', 'delete', 'restore', 'owner', 'folder-icon', 'folder-add', 'folder-move', 'folder-restore', 'folder-rename', 'folder-archive', 'folder-unarchive', 'folder-delete', 'opened', 'handled', 'unhandled']);
 
 export function hubView(dir) {
   const h = loadHub(dir);
@@ -132,6 +149,21 @@ export function createHubServer(dir = hubDir(), { live = true } = {}) {
       });
     }
     if (p === '/events' && req.method === 'GET') { if (!lv) return send(404, { error: 'live off' }); return lv.route(req, res); }
+    // Needs you: GET ?seen=a,b (ids the page has opened locally); POST one op:
+    //   {op:'opened', id} | {op:'handled', id, key} | {op:'unhandled', id, key}  -> hub ops (hub.log.jsonl)
+    //   {op:'read', id, threadId}                                              -> <report>/reads.json (reads.log.jsonl)
+    if (p === '/needs-you' && req.method === 'GET') return send(200, needsYou(dir, { seen: (url.searchParams.get('seen') || '').split(',').filter(Boolean) }));
+    if (p === '/needs-you' && req.method === 'POST') {
+      return readBody(req, (body) => {
+        try {
+          const op = JSON.parse(body);
+          if (op && op.op === 'read') readOp(dir, String(op.id || ''), op);
+          else if (op && ['opened', 'handled', 'unhandled'].includes(op.op)) hubOp(op, dir);
+          else throw new Error('needs-you op must be opened | handled | unhandled | read');
+          send(200, needsYou(dir, { seen: Array.isArray(op.seen) ? op.seen : [] }));
+        } catch (e) { send(400, { error: e.message }); }
+      });
+    }
     if (p === '/search' && req.method === 'GET') return send(200, search(dir, url.searchParams.get('q') || ''));
     if (p === '/hub' && req.method === 'POST') {
       return readBody(req, (body) => {
@@ -169,6 +201,7 @@ export function createHubServer(dir = hubDir(), { live = true } = {}) {
         const msg = pushInbox(dir, ow, `The user sent you their open comments on a report. Answer each one with comments.mjs reply.\n${text}`, { report: id, kind: 'send' });
         return listSessions().then((c) => { writeSessionMap(dir, c.list); send(200, { ok: true, id: msg.id, owner: ow, ...statusOf(c.list, ow) }); });
       }
+      if (rest === '/highlights') return highlightsRoute(req, send, path.join(d, 'highlights.json'));
       if (rest === '/checklist') return checklistRoute(req, send, path.join(d, 'checklist.json'));
       if (rest === '/decisions') return checklistRoute(req, send, path.join(d, 'decisions.json'));
       if (rest.startsWith('/assets/') && req.method === 'GET' && !rest.includes('..')) return sendFile(res, send, path.join(d, decodeURIComponent(rest)));
@@ -183,7 +216,7 @@ export function createHubServer(dir = hubDir(), { live = true } = {}) {
   return server;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const pi = args.indexOf('--port');
   const port = pi >= 0 ? Number(args[pi + 1]) : config.port;

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-report-hub>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -73,7 +73,6 @@ iframe{flex:1;width:100%;border:0;background:var(--bg)}
 .owner.s-working .sdot{background:#2f9e75;box-shadow:0 0 0 3px rgba(47,158,117,.18)}.owner.s-waiting .sdot{background:#d9a640}.owner.s-idle .sdot{background:#8a8f99}.owner.s-stopped .sdot{background:#c0392b}
 .btn.need{border-color:#d9a640;background:color-mix(in srgb,#d9a640 16%,var(--card))}
 body.focus #side,body.focus #edge{display:none!important}
-body.dense .row{min-height:30px;font-size:13.5px;margin:0}body.dense .row .ic{width:20px;height:20px;font-size:11px}
 iframe.rf{flex:1;width:100%;border:0;background:var(--bg)}
 @media (max-width:900px){.owner{max-width:120px}.owner .os{display:none}}
 #list{position:relative}.dropline{position:absolute;right:8px;height:3px;margin-top:-1px;border-radius:2px;background:var(--facc);pointer-events:none;display:none;z-index:5;box-shadow:0 0 0 2px color-mix(in srgb,var(--facc) 25%,transparent)}
@@ -91,7 +90,7 @@ iframe.rf{flex:1;width:100%;border:0;background:var(--bg)}
   #sideBtn{display:inline-flex}
   #scrim.on{display:block;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:15}
   #bar .btn .lbl{display:none}
-  #copyRef,#newTab,#hubNeed .lbl{display:none!important}#bar{gap:4px;padding:0 6px}#bar .title{min-width:40px;font-size:14px}#bar .btn{padding:0 8px}.owner .on{display:none}
+  #copyRef .lbl,#focusBtn .lbl,#sendBtn .lbl{display:none!important}#bar{gap:4px;padding:0 6px}#bar .title{min-width:40px;font-size:14px}#bar .btn{padding:0 8px}.owner .on{display:none}
 }
 .picker{width:300px;padding:8px}.picker input{width:100%;font:inherit;font-size:13px;min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);margin-bottom:6px}
 .pgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:180px;overflow:auto}.pe{font-size:18px;line-height:1;height:32px;border:none;border-radius:8px;background:none;cursor:pointer}.pe:hover{background:var(--dir)}
@@ -100,6 +99,8 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
 .tab .ic,.folder .ic{cursor:pointer;position:relative;transition:box-shadow .12s}.tab .ic:hover,.folder .ic:hover,.ic.picking{box-shadow:0 0 0 4px var(--shov),0 0 0 5px var(--sdiv)}
 .picker.arr-up::before,.picker.arr-down::after{content:'';position:absolute;left:var(--ax,16px);width:12px;height:12px;background:var(--card);border:1px solid var(--bd);transform:rotate(45deg)}.picker.arr-up::before{top:-7px;border-right:none;border-bottom:none}.picker.arr-down::after{bottom:-7px;border-left:none;border-top:none}
 .pe.sel{background:color-mix(in srgb,var(--facc) 18%,transparent);box-shadow:inset 0 0 0 2px var(--facc)}.pl.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--facc)}
+.split{display:inline-flex}.split .btn:first-child{border-radius:8px 0 0 8px}.split .caret{border-radius:0 8px 8px 0;border-left:none;padding:0 7px;font-size:11px}
+#focusBtn.on{background:var(--facc);border-color:var(--facc);color:#fff}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -121,12 +122,10 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     <span class="title" id="title">Report Hub</span>
     <span class="owner" id="owner" hidden title=""><i class="sdot"></i><span class="on"></span><span class="os"></span></span>
     <button class="btn" id="sendBtn" hidden title="Send every open comment on this report to its owner session">➤ <span class="lbl">Send to agent</span></button>
-    <button class="btn need" id="hubNeed" hidden title="Decisions that still need you (key n jumps to the next)"><b>0</b> <span class="lbl">need you</span></button>
-    <button class="btn" id="hubOutline" hidden>Outline</button>
-    <button class="btn" id="hubCmt" hidden>Comments <span class="hcnt" id="hubCnt">0</span></button>
     <button class="btn" id="copyRef" hidden title="Copies this report&#39;s path, comments and follow-up command, so you can paste it to any agent">⧉ <span class="lbl">Copy comment reference</span></button>
-    <button class="ib" id="moreBtn" title="More: PDF, compact rows, focus mode" aria-label="More">⋯</button>
-    <a class="btn" id="newTab" hidden target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">↗</a>
+    <button class="btn" id="focusBtn" hidden title="Focus mode: hide both side columns (f)" aria-pressed="false">⤢ <span class="lbl">Focus</span></button>
+    <span class="split" id="pdfWrap" hidden><button class="btn" id="pdfBtn" title="Save as PDF (Alt-click: with comments)">PDF</button><button class="btn caret" id="pdfMore" title="More PDF options" aria-label="More PDF options">▾</button></span>
+    <button class="btn" id="hubOutline" hidden>Outline</button>
   </div>
   <iframe id="frame" class="rf" title="Report" hidden></iframe>
   <div id="blank">No report yet. Add one with <code>hub.mjs add report.md</code>.</div>
@@ -357,8 +356,8 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   function go(id){if(location.hash.slice(1)!==id)location.hash=id;else route();if(phone())openDrawer(false)}
   function route(){var want=decodeURIComponent(location.hash.slice(1)),rs=hub.reports.filter(live),r=rs.find(function(x){return x.id===want});
     if(!r)r=rs.find(function(x){return !x.archived});
-    if(!r){$$('iframe.rf').forEach(function(f){f.hidden=true});$('#blank').hidden=false;$('#copyRef').hidden=true;$('#newTab').hidden=true;$('#title').textContent='Report Hub';return}
-    $('#blank').hidden=true;frame.hidden=false;$('#copyRef').hidden=false;$('#newTab').hidden=false;$('#newTab').href='r/'+r.id+'/';
+    if(!r){$$('iframe.rf').forEach(function(f){f.hidden=true});$('#blank').hidden=false;$('#copyRef').hidden=true;$('#focusBtn').hidden=true;$('#pdfWrap').hidden=true;$('#title').textContent='Report Hub';return}
+    $('#blank').hidden=true;frame.hidden=false;$('#copyRef').hidden=false;$('#focusBtn').hidden=false;$('#pdfWrap').hidden=false;
     $('#title').textContent=(r.icon&&!/^#/.test(r.icon)?r.icon+' ':'')+r.title;document.title=r.title+' · Report Hub';
     markSeen(r.id);$$('.tab[data-id="'+r.id+'"] .dot').forEach(function(d){d.remove()});if(current!==r.id){current=r.id;showFrame(r.id);syncBar();status();$$('.tab').forEach(function(t){t.classList.toggle('on',t.dataset.id===r.id)})}}
   addEventListener('hashchange',route);
@@ -366,7 +365,7 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   var frames={},lru=[],MAXF=6;
   function showFrame(id){var f=frames[id];
     if(!f){f=(!frame.dataset.id&&!frame.src)?frame:document.createElement('iframe');f.className='rf';f.title='Report';f.dataset.id=id;if(!f.parentNode)$('#main').insertBefore(f,$('#blank'));
-      f.addEventListener('load',function(){if(f===frame)syncBar();olMode();try{f.contentWindow.__dense&&f.contentWindow.__dense(!!ls.get('dense',false));if(document.body.classList.contains('focus'))f.contentWindow.__focus(true)}catch(e){}});
+      f.addEventListener('load',function(){if(f===frame)syncBar();olMode();try{if(document.body.classList.contains('focus'))f.contentWindow.__focus(true)}catch(e){}});
       f.src='r/'+id+'/';frames[id]=f;f.addEventListener('load',preload)}
     $$('iframe.rf').forEach(function(x){x.hidden=x!==f});frame=f;
     lru=lru.filter(function(x){return x!==id});lru.push(id);
@@ -374,7 +373,7 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   // after the open tab is ready, quietly load the next few tabs (sidebar order) so switching to them is instant
   var preT=0;function preload(){clearTimeout(preT);preT=setTimeout(function(){var ids=$$('.tab[data-id]',list).map(function(t){return t.dataset.id}).filter(function(id){return !frames[id]&&!(hub.reports.find(function(r){return r.id===id})||{}).archived});
     var room=MAXF-Object.keys(frames).length;if(room<=0||!ids.length)return;var id=ids[0],f=document.createElement('iframe');f.className='rf';f.title='Report';f.dataset.id=id;f.hidden=true;f.loading='eager';
-    f.addEventListener('load',function(){try{f.contentWindow.__dense&&f.contentWindow.__dense(!!ls.get('dense',false))}catch(e){}olMode();preload()});f.src='r/'+id+'/';$('#main').insertBefore(f,$('#blank'));frames[id]=f;lru.unshift(id)},400)}
+    f.addEventListener('load',function(){olMode();preload()});f.src='r/'+id+'/';$('#main').insertBefore(f,$('#blank'));frames[id]=f;lru.unshift(id)},400)}
   function dropFrame(id){var f=frames[id];if(f&&f!==frame){f.remove();delete frames[id];lru=lru.filter(function(x){return x!==id})}}
   // ---------- owner session + status, Send to agent ----------
   var st={};
@@ -389,12 +388,10 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
       toast('Sent to '+d.owner+' · '+when);status()}).catch(function(){b.disabled=false;toast('Not sent (hub down?)')})};
   // ---------- ⋯ menu: PDF, compact rows, focus ----------
   function fw(){try{return frame.contentWindow}catch(e){return null}}
-  window.__hubFocus=function(on){var v=on==null?!document.body.classList.contains('focus'):!!on;document.body.classList.toggle('focus',v);$$('iframe.rf').forEach(function(f){try{f.contentWindow.__focus(v)}catch(e){}});toast(v?'Focus mode (press f to leave)':'Focus mode off')};
-  function setDense(v){ls.set('dense',v);document.body.classList.toggle('dense',v);$$('iframe.rf').forEach(function(f){try{f.contentWindow.__dense(v)}catch(e){}})}
-  document.body.classList.toggle('dense',!!ls.get('dense',false));
-  $('#moreBtn').onclick=function(e){e.stopPropagation();var dn=!!ls.get('dense',false);menu([{t:'Copy comment reference',f:function(){if(current)copyRef(current)}},{t:'Open in a new browser tab',f:function(){if(current)open('r/'+current+'/','_blank')}},'-',{t:'Save as PDF',f:function(){var w=fw();if(w&&w.__pdf)w.__pdf(false)}},{t:'Save as PDF with comments',f:function(){var w=fw();if(w&&w.__pdf)w.__pdf(true)}},'-',
-    {t:(dn?'✓ ':'')+'Compact rows',f:function(){setDense(!dn)}},{t:'Focus mode (f)',f:function(){window.__hubFocus()}}],e)};
-  $('#hubNeed').onclick=function(){var w=fw();if(w&&w.__nextNeed)w.__nextNeed()};
+  window.__hubFocus=function(on){var v=on==null?!document.body.classList.contains('focus'):!!on;document.body.classList.toggle('focus',v);$('#focusBtn').classList.toggle('on',v);$('#focusBtn').setAttribute('aria-pressed',v);$$('iframe.rf').forEach(function(f){try{f.contentWindow.__focus(v)}catch(e){}});toast(v?'Focus mode (press f to leave)':'Focus mode off')};
+  $('#focusBtn').onclick=function(){window.__hubFocus()};
+  $('#pdfBtn').onclick=function(e){var w=fw();if(w&&w.__pdf)w.__pdf(!!e.altKey)};
+  $('#pdfMore').onclick=function(e){e.stopPropagation();menu([{t:'Save as PDF',f:function(){var w=fw();if(w&&w.__pdf)w.__pdf(false)}},{t:'Save as PDF with comments',f:function(){var w=fw();if(w&&w.__pdf)w.__pdf(true)}}],e)};
   document.addEventListener('keydown',function(e){if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.key==='f'){e.preventDefault();window.__hubFocus()}else if(e.key==='n'){var w=fw();if(w&&w.__nextNeed){e.preventDefault();w.__nextNeed()}}});
   function toast(t){var x=$('#toast');x.textContent=t;x.classList.add('on');clearTimeout(x._t);x._t=setTimeout(function(){x.classList.remove('on')},1800)}
@@ -406,10 +403,8 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   // one header row: the report's own Outline / Comments buttons are driven from here
   function fdoc(){try{return frame.contentDocument}catch(e){return null}}
   function fclick(sel){var d=fdoc(),b=d&&d.querySelector(sel);if(b)b.click()}
-  $('#hubCmt').onclick=function(){fclick('#cmtBtn')};$('#hubOutline').onclick=function(){fclick('#outlineBtn')};
+  $('#hubOutline').onclick=function(){fclick('#outlineBtn')};
   function syncBar(){var d=fdoc(),ok=!frame.hidden&&d&&d.getElementById('cmtBtn');
-    $('#hubCmt').hidden=!(ok&&!d.getElementById('cmtBtn').hidden);if(ok)$('#hubCnt').textContent=(d.getElementById('ccount')||{}).textContent||'0';
-    var nb=d&&d.getElementById('needBtn');$('#hubNeed').hidden=!(ok&&nb&&!nb.hidden);if(nb)$('#hubNeed').querySelector('b').textContent=nb.querySelector('b').textContent;
     var ob=d&&d.getElementById('outlineBtn');$('#hubOutline').hidden=!(ok&&ob&&innerWidth<=900&&d.querySelector('#outline a'))}
   frame.addEventListener('load',syncBar);setInterval(syncBar,1000);addEventListener('resize',syncBar);
   // keep the active report's open-comment count fresh after commenting inside the frame

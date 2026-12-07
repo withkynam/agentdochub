@@ -134,7 +134,9 @@ test('hub page: pointer + touch drag, insertion line, Pinned on top, one header 
   assert.doesNotMatch(html, /ondragstart/);
   assert.ok(html.indexOf("el('div','pins')") < html.indexOf("(hub.top||[]).forEach"), 'Pinned is drawn before folders');
   assert.match(html, /Copy comment reference/);
-  assert.match(html, /id="hubCmt"/);
+  assert.match(html, /id="focusBtn"/);
+  assert.match(html, /id="pdfBtn"/);
+  assert.doesNotMatch(html, /id="(hubCmt|hubNeed|moreBtn|newTab)"/);
   const rep = fs.readFileSync(new URL('../../templates/report.html', import.meta.url), 'utf8');
   assert.match(rep, /html\.in-hub \.top\{display:none\}/);
 });

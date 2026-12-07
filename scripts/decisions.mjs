@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { paths } from './hub-store.mjs';
 import { decisionOptions, decisionId } from './blocks-more.mjs';
+import { isMain } from './is-main.mjs';
 
 function locate(target) {
   if (fs.existsSync(target) && fs.statSync(target).isDirectory()) return { md: path.join(target, 'report.md'), state: path.join(target, 'decisions.json') };
@@ -30,7 +31,7 @@ export function listDecisions(target) {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, target, flag] = process.argv.slice(2);
   if (cmd !== 'list' || !target) {
     console.error('usage: decisions.mjs list <hub id | report folder | report.md> [--json]');

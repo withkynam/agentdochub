@@ -17,8 +17,10 @@ import { hubDir, paths, loadHub, hubOp, purgeHub, newId } from './hub-store.mjs'
 import { renderReport, lintReport, renderSince } from './report-lib.mjs';
 import { sinceFromDir } from './blocks-more.mjs';
 import { load as loadComments } from './comments-store.mjs';
+import { load as loadHighlights } from './highlights-store.mjs';
+import { isMain } from './is-main.mjs';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname);
+const HERE = path.dirname(new URL(import.meta.url).pathname).replace(/(\.report-hub-kit\/)[^/]+\//, '$1current/');
 export const PORT = config.port;
 const die = (m) => { console.error(m); process.exit(2); };
 
@@ -105,7 +107,7 @@ export function addReport(dir, file, o = {}) {
   return id;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const [cmd, ...rest] = process.argv.slice(2);
   const o = flags(rest);
   const dir = hubDir();
@@ -137,7 +139,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         const fname = (id) => (h.folders.find((f) => f.id === id) || {}).name || '(no folder)';
         for (const r of h.reports.filter((x) => o.all || (!x.deleted && !x.archived))) {
           const open = loadComments(path.join(paths(dir).report(r.id), 'comments.json')).threads.filter((t) => t.status === 'open').length;
-          console.log(`${r.id}  [${fname(r.folder)}]  ${r.title}${r.pinned ? '  (pinned)' : ''}${r.archived ? '  (archived)' : ''}${r.deleted ? '  (deleted)' : ''}  ${open} open comments`);
+          const hl = loadHighlights(path.join(paths(dir).report(r.id), 'highlights.json')).highlights.filter((h) => !h.deleted).length;
+          console.log(`${r.id}  [${fname(r.folder)}]  ${r.title}${r.pinned ? '  (pinned)' : ''}${r.archived ? '  (archived)' : ''}${r.deleted ? '  (deleted)' : ''}  ${open} open comments${hl ? `  ${hl} highlights` : ''}`);
         }
         break;
       }
