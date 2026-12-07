@@ -271,3 +271,6 @@ test('composer regression: the new-comment card always shows its input; quiet pa
   assert.match(TPL, /nav\.outline\{max-height:none!important;overflow:visible!important\}/);
   assert.doesNotMatch(TPL, /lis\.forEach\(function\(l\)\{if\(l\._kids\)setOpen\(l,l===top\)\}\)/);
 });
+test('comments counter bar stays sticky: the comments column spans the full page height', () => {
+  assert.match(TPL, /@media \(min-width:1101px\)\{aside\.margin\{align-self:stretch!important\}\}/);
+});
