@@ -8,6 +8,7 @@ import { localTime, config } from './config.mjs';
 import { renderDecision, renderGlossary, glossaryEntries, applyGlossary, applyCallouts, linkPaths, findRepoRoot, validateBlock, blockExample, resetDecisionCount, renderSince } from './blocks-more.mjs';
 export { renderSince };
 import { vizTag, chartToVegaLite, flowToMermaid, timelineToMermaid, inlineLibs } from './viz.mjs';
+import { vizRenderers, VIZ_KINDS } from './blocks-viz.mjs';
 import { lineSvg, lineLegend, sparkline, renderProgress, renderCompare, renderChecklist, renderGraph, resetChecklistCount } from './blocks-extra.mjs';
 export { renderProgress, renderCompare, renderChecklist, renderGraph, sparkline };
 
@@ -204,13 +205,18 @@ function parseFrontmatter(md) {
   return { meta, body: md.slice(m[0].length) };
 }
 
+const KINDS = ['kpi', 'chart', 'tldr', 'flow', 'timeline', 'progress', 'compare', 'checklist', 'graph', 'decision', 'glossary', ...VIZ_KINDS];
+// The kind must be the whole fence word (```pie, not ```pie-chart).
+const FENCE_RE = new RegExp('^```(' + KINDS.join('|') + ')(?![\\w-])[^\\n]*\\n([\\s\\S]*?)^```[ \\t]*$', 'gm');
+const BLOCKS_CSS = () => fs.readFileSync(path.join(here, '..', 'templates', 'blocks.css'), 'utf8');
+
 export function renderBody(md, opts = {}) {
   resetChecklistCount();
   resetDecisionCount();
   const blocks = [], errors = [];
   let glossary = [];
-  const renderers = { kpi: renderKpi, chart: renderChart, flow: renderFlow, timeline: renderTimeline, progress: renderProgress, compare: renderCompare, checklist: renderChecklist, graph: renderGraph, decision: renderDecision, glossary: renderGlossary };
-  const pre = md.replace(/^```(kpi|chart|tldr|flow|timeline|progress|compare|checklist|graph|decision|glossary)[^\n]*\n([\s\S]*?)^```[ \t]*$/gm, (all, kind, src, offset) => {
+  const renderers = { kpi: renderKpi, chart: renderChart, flow: renderFlow, timeline: renderTimeline, progress: renderProgress, compare: renderCompare, checklist: renderChecklist, graph: renderGraph, decision: renderDecision, glossary: renderGlossary, ...vizRenderers };
+  const pre = md.replace(FENCE_RE, (all, kind, src, offset) => {
     let html;
     if (kind === 'tldr') html = `<aside class="tldr"><div class="tldr-h">TL;DR</div>${marked.parse(src)}</aside>`;
     else {
@@ -300,7 +306,9 @@ export function renderReport(md, { now = new Date(), template, strict = false, s
   };
   const libs = inline ? inlineLibs() + '\n<script>window.__VIZ_INLINE=1</script>' : '';
   const out = tpl.replace(/\{\{(TITLE|DATE|OUTLINE|BODY|ANCHOR_JS|TZ|TZL)\}\}/g, (_, k) => vals[k]);
-  return libs ? out.replace('</body>', () => libs + '\n</body>') : out;
+  // Extra block styles live in templates/blocks.css (the template stays untouched).
+  const styled = /figure class="chart chart-/.test(html) ? out.replace('</head>', () => `<style id="blocks-css">${BLOCKS_CSS()}</style>\n</head>`) : out;
+  return libs ? styled.replace('</body>', () => libs + '\n</body>') : styled;
 }
 
 // ---------- prose lint ----------

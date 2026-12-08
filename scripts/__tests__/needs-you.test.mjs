@@ -121,3 +121,20 @@ test('server: GET /needs-you, POST opened/handled/read, bad ops rejected; live e
   assert.ok(got.some((e) => e.type === 'reads' && e.id === id) && got.some((e) => e.type === 'needs-you'), JSON.stringify(got));
   lv.stop();
 });
+
+test('hub page: Needs you item, list panel, live refetch, actions, g n key', () => {
+  const hub = fs.readFileSync(new URL('../../templates/hub.html', import.meta.url), 'utf8');
+  assert.match(hub, /<div id="needs" hidden/);
+  assert.match(hub, /list\.appendChild\(nyRow\(\)\);\n\s*if\(pinned\.length\)/, 'Needs you sits above Pinned');
+  assert.match(hub, /ev\.type==='needs-you'\)\{fetchNeeds\(\)/);
+  assert.match(hub, /fetch\('needs-you\?seen='/);
+  assert.match(hub, /Claude replied on /);
+  assert.match(hub, /op:'reply',threadId:i\.target\.id,text:v,author:'you'/);
+  assert.match(hub, /op:'decide',id:i\.target\.id,choice:o\.id/);
+  assert.match(hub, /op:'handled',id:i\.report,key:i\.target\.id/);
+  assert.match(hub, /op:'opened',id:r\.id/);
+  assert.match(hub, /op:'read',id:i\.report,threadId:i\.target\.id/);
+  assert.match(hub, /__focusThread/);
+  assert.match(hub, /e\.key==='n'&&Date\.now\(\)-gAt<900/);
+  assert.doesNotMatch(hub, /setInterval\(fetchNeeds/, 'no extra polling loop');
+});

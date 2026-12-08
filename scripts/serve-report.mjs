@@ -107,6 +107,7 @@ export function hubView(dir) {
   h.top = topKeys(h);
   for (const r of h.reports) {
     r.v = versionOf(dir, r.id);
+    try { r.size = fs.statSync(path.join(paths(dir).report(r.id), 'report.html')).size; } catch { r.size = 0; }
     r.open = load(path.join(paths(dir).report(r.id), 'comments.json')).threads.filter((t) => t.status === 'open').length;
   }
   return h;

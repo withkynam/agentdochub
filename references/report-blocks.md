@@ -19,12 +19,29 @@ A malformed block stops `hub.mjs add` / `render-report.mjs` with a "fix it like"
 | Who depends on whom, ownership | `graph` |
 | A choice the user must make | `decision` (one card per choice, with your recommendation) |
 | Work to do | `checklist` |
+| Flow of amounts between stages (funnel, budget) | `sankey` |
+| Effort vs value, prioritising | `quadrant` (2×2) |
+| Schedule, plan with dates | `gantt` |
+| Who calls whom, in order | `sequence` |
+| Break one topic into parts | `mindmap` |
+| Compare options on 3+ qualities | `radar` |
+| One small share split (2-8 parts) | `pie` (or `chart` `donut`) |
+| How a user feels step by step | `journey` |
+| What added and removed to get from A to B | `waterfall` |
+| A number across two categories (day × hour) | `heatmap` |
+| Actual vs target per metric | `bullet` |
+| Before/after for several items, rank changes | `slope` |
+| Before/after where the gap size matters | `dumbbell` |
+| Two numbers per item, maybe a third as size | `scatter` (add `size` for bubbles) |
+| Same trend for several items side by side | `multiples` |
+| Two different units over time (count + rate) | `combo` |
+| Health of several areas with owners | `scorecard` |
 | Jargon the reader may not know | `glossary` near the top |
 | "Do this", risks, wins, hints | callouts `[!needs-you]`, `[!warning]`, `[!done]`, `[!tip]` |
 | Proof from a screen | image `![what it shows](shot.png)` |
 | Long tables, raw lists, logs | inside `<details>` |
 
-At most one visual per section. Each section: one-line takeaway, then the visual, then folded detail.
+At most one visual per section. Every chart `title` states the takeaway ("Errors fell 40% after the fix", not "Errors by week"). Each section: one-line takeaway, then the visual, then folded detail.
 
 ## Blocks
 
@@ -118,6 +135,125 @@ At most one visual per section. Each section: one-line takeaway, then the visual
 {"merge queue":"the gate before main","verifier":"second agent that checks"}
 ```
 ````
+
+### More charts and diagrams
+
+Each draws with Mermaid or Vega-Lite in the hub and falls back to a small table (mindmap: a list) offline.
+Strict mode names the bad field and shows an example. `status` works where listed: ok, watch, bad, info, done, open, blocked.
+
+**sankey** (flows must go one way; no loops)
+````
+```sankey
+{"title":"Only 1 in 8 visitors pays","links":[{"from":"Visits","to":"Sign-ups","value":480},{"from":"Sign-ups","to":"Paid","value":120}]}
+```
+````
+
+**quadrant** (`x`/`y` low end first; points 0..1; quadrant keys topLeft, topRight, bottomLeft, bottomRight)
+````
+```quadrant
+{"title":"Cache is the cheap, high-value win","x":["Low effort","High effort"],"y":["Low value","High value"],"quadrants":{"topLeft":"Do now","topRight":"Plan","bottomLeft":"Maybe","bottomRight":"Skip"},"points":[{"label":"Cache","x":0.2,"y":0.85,"status":"ok"}]}
+```
+````
+
+**gantt** (dates `YYYY-MM-DD`; `end` or `days`; status done/ok = green, watch/open = amber, bad/blocked = red)
+````
+```gantt
+{"title":"Launch still fits","tasks":[{"label":"Build","start":"2026-12-01","end":"2026-12-04","section":"Build","status":"done"},{"label":"Load test","start":"2026-12-06","days":4,"section":"Prove","status":"watch"}]}
+```
+````
+
+**sequence** (`reply:true` draws a dashed return arrow)
+````
+```sequence
+{"title":"One vote costs one write","steps":[{"from":"Phone","to":"Worker","text":"POST vote"},{"from":"Worker","to":"Phone","text":"new totals","reply":true}]}
+```
+````
+
+**mindmap** (children are strings or `{label, children}`; 4 levels max)
+````
+```mindmap
+{"title":"Blocks are the biggest part","root":"Report kit","children":[{"label":"Blocks","children":["Charts","Diagrams"]},"Hub"]}
+```
+````
+
+**radar** (3+ axes; one number per axis per series; drawn with Vega-Lite because Mermaid 11.4 has no radar)
+````
+```radar
+{"title":"Plan B is safer but costs more","axes":["Speed","Cost","Safety"],"max":5,"series":[{"name":"Plan A","values":[3,4,2]},{"name":"Plan B","values":[5,2,5]}]}
+```
+````
+
+**pie** (2-8 parts)
+````
+```pie
+{"title":"Two thirds skipped the queue","data":[{"label":"Direct","value":236},{"label":"Queue","value":132}]}
+```
+````
+
+**journey** (score 1 = bad to 5 = great; `who` optional)
+````
+```journey
+{"title":"Guests struggle at payment","sections":[{"label":"Pay","steps":[{"label":"Enter card","score":2,"who":["Guest"]}]}]}
+```
+````
+
+**waterfall** (first item is the start level with `total:true`; later `total:true` without value = running total; `better` colours changes)
+````
+```waterfall
+{"title":"Errors fell 40% after the fix","better":"down","data":[{"label":"Before","value":120,"total":true},{"label":"Fix","value":-48},{"label":"Now","total":true}]}
+```
+````
+
+**heatmap** (`values`: one row per `y` name, one number per `x` name)
+````
+```heatmap
+{"title":"Errors cluster on Monday mornings","x":["Mon","Tue"],"y":["Morning","Evening"],"values":[[14,4],[2,1]]}
+```
+````
+
+**bullet** (drawn as % of target, real numbers on the bars; `better`: up or down)
+````
+```bullet
+{"title":"Two of three targets met","rows":[{"label":"LCP (s)","value":2.1,"target":2.5,"better":"down"}]}
+```
+````
+
+**slope** and **dumbbell** (same input; `better` colours each line)
+````
+```slope
+{"title":"Every page got faster except search","from":"Before","to":"After","better":"down","rows":[{"label":"Home","before":900,"after":600}]}
+```
+````
+
+**scatter** (add `size` to make bubbles)
+````
+```scatter
+{"title":"Cache gives most impact per day","x":"Effort (days)","y":"Impact","points":[{"label":"Cache","x":2,"y":9,"size":40,"status":"ok"}]}
+```
+````
+
+**multiples** (one small line chart per panel, shared y axis; 9 panels max)
+````
+```multiples
+{"title":"Errors fell on all pages","labels":["W1","W2","W3"],"panels":[{"name":"Home","values":[12,9,6]},{"name":"Search","values":[8,8,7],"status":"watch"}]}
+```
+````
+
+**combo** (bars on the left axis, line on the right)
+````
+```combo
+{"title":"Visits doubled, error rate halved","labels":["W1","W2"],"bars":{"name":"Visits","values":[300,640]},"line":{"name":"Error %","values":[4.2,2.1]}}
+```
+````
+
+**scorecard** (plain table with a coloured dot; empty columns are hidden)
+````
+```scorecard
+{"title":"One red row needs an owner","rows":[{"label":"Uptime","status":"ok","value":"99.95%","target":"99.9%","owner":"ops"},{"label":"Load test","status":"bad","note":"needs an owner"}]}
+```
+````
+
+All of these are shown in `examples/blocks-gallery.md`.
 
 **callouts** (GitHub style; one per quote block)
 ```

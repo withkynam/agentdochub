@@ -1,6 +1,7 @@
 // Decision cards, glossary, callouts, path links, strict block validation, "since last report".
 import fs from 'node:fs';
 import path from 'node:path';
+import { validateViz, VIZ_EX } from './blocks-viz.mjs';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cleanId = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
@@ -106,7 +107,7 @@ const EX = {
   decision: '{"question":"Enforce the e2e gate?","options":["Yes","Not yet"],"recommended":"Yes","why":"Stops untested UI."}',
   glossary: '{"merge queue":"the gate before main"}',
 };
-export const blockExample = (k) => EX[k] || '';
+export const blockExample = (k) => EX[k] || VIZ_EX[k] || '';
 const STATUSES = ['ok', 'watch', 'bad', 'info', 'done', 'open', 'blocked'];
 export function validateBlock(kind, j) {
   const need = (c, m) => { if (!c) throw new Error(m); };
@@ -144,7 +145,7 @@ export function validateBlock(kind, j) {
       break;
     }
     case 'glossary': glossaryEntries(j).forEach((e) => need(words(e.meaning) <= 6 && words(e.meaning) > 0, `"${e.term}": meaning must be 1-6 words (has ${words(e.meaning)})`)); break;
-    default: break;
+    default: validateViz(kind, j); break;
   }
 }
 

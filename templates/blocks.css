@@ -1,0 +1,25 @@
+/* Extra block styles (blocks-viz.mjs). Inlined into the page by report-lib renderReport. Tokens only. */
+.v-fb .tbl{margin:0}.viz-on>.v-fb{display:none!important}
+.v-fb .hscroll{overflow-x:auto}
+/* wide Mermaid diagrams keep readable text on phones: scroll sideways instead of shrinking */
+.chart-gantt .viz-out,.chart-sequence .viz-out,.chart-journey .viz-out,.chart-sankey .viz-out,.chart-multiples .viz-out,.chart-mindmap .viz-out{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media (max-width:600px){figure.chart-gantt{overflow-x:auto}.chart-gantt .viz-out{min-width:720px}.chart-sequence .viz-out svg{min-width:460px}.chart-journey .viz-out svg{min-width:760px}.chart-sankey .viz-out svg{min-width:520px}.chart-mindmap .viz-out svg{min-width:480px}}
+.chart-radar .viz-out,.chart-pie .viz-out,.chart-quadrant .viz-out{display:flex;justify-content:center}
+.chart-quadrant .viz-out svg{max-width:480px}.chart-pie .viz-out svg{max-width:520px}
+/* sankey: calm palette on nodes (Mermaid uses its own colours), one soft link colour, readable labels */
+.chart-sankey .viz-out .node rect{stroke:var(--card)}
+.chart-sankey .viz-out .node:nth-of-type(6n+1) rect{fill:var(--c1)}.chart-sankey .viz-out .node:nth-of-type(6n+2) rect{fill:var(--c2)}.chart-sankey .viz-out .node:nth-of-type(6n+3) rect{fill:var(--c3)}
+.chart-sankey .viz-out .node:nth-of-type(6n+4) rect{fill:var(--c4)}.chart-sankey .viz-out .node:nth-of-type(6n+5) rect{fill:var(--c5)}.chart-sankey .viz-out .node:nth-of-type(6n) rect{fill:var(--c6)}
+.chart-sankey .viz-out .link,.chart-sankey .viz-out .link path,.chart-sankey .viz-out path.link{stroke-opacity:.45;mix-blend-mode:normal!important}
+.chart-sankey .viz-out text{fill:var(--fg)!important;font-size:12.5px}
+/* gantt + journey labels follow the theme */
+.chart-gantt .viz-out .sectionTitle,.chart-gantt .viz-out .tick text,.chart-gantt .viz-out .taskTextOutsideRight,.chart-gantt .viz-out .taskTextOutsideLeft{fill:var(--fg)!important}
+.chart-journey .viz-out text,.chart-journey .viz-out .label{fill:var(--fg);color:var(--fg)}
+.chart-mindmap .viz-out .mindmap-node text,.chart-mindmap .viz-out .nodeLabel{fill:#1d1d1b;color:#1d1d1b}
+/* mindmap fallback: indented list */
+.mm-fb ul{margin:4px 0 0;padding-left:18px}.mm-fb li{margin:2px 0}
+/* scorecard: status dot + word */
+.chart-scorecard .tbl{margin:0}.sc-st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-weight:600;font-size:13px}
+.sc-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.chart-scorecard td{vertical-align:top}
+.chart-multiples .viz-out svg,.chart-gantt .viz-out svg{max-width:none}

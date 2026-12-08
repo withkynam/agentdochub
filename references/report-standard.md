@@ -47,10 +47,16 @@ Long detail is allowed only inside `<details>`.
     `<details>`.
 11. **Stable heading ids.** Headings get ids from their text. If a heading may be renamed, pin it:
     `## Gaps {#gaps}`. Comments anchor to these ids.
+12. **Action titles.** Every chart or diagram `title` states the takeaway, as a sentence with the number:
+    "Errors fell 40% after the fix", not "Errors by week". The reader should get the point without
+    reading the axes. Same for the section's first line.
 
 ## 2. Blocks
 
 Fenced blocks with these names are drawn as pictures. Bad JSON shows a red box instead of breaking the page.
+
+More charts and diagrams (sankey, quadrant, gantt, sequence, mindmap, radar, pie, journey, waterfall, heatmap,
+bullet, slope, dumbbell, scatter, multiples, combo, scorecard): see `report-blocks.md` for when to use each.
 
 ````markdown
 ```tldr
@@ -139,7 +145,7 @@ One place for all reports, shared by every agent session and checkout (outside g
 3. Edit and re-render: `hub.mjs update <id> [new.md]`. Comments stay.
 4. Hand a report to another agent: "Copy reference" (or `hub.mjs ref <id>`), paste it into the message.
 5. Sidebar (like Arc): tinted panel, folder icons, a coloured letter or emoji per tab (`hub.mjs add --icon 📊`,
-   `hub.mjs icon <id> 📊`), pink dot = new tab you have not opened, ✕ archives. folders fold; drag tabs to reorder or into a folder; right-click or ⋯ for copy
+   `hub.mjs icon <id> 📊`), pink dot = new tab you have not opened, the tray icon archives. folders fold; drag tabs to reorder or into a folder; right-click or ⋯ for copy
    reference, rename, pin, move, archive, delete. "Archived" sits at the bottom. Pin the sidebar open or let it
    auto-hide (it shows when the mouse touches the left edge); toggle with ⇤ or Ctrl/⌘ + \. Phone: ☰ drawer.
 6. Nothing is lost: archive and delete are soft. `hub.mjs restore <id>` brings a report back. Only

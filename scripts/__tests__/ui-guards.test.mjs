@@ -44,7 +44,9 @@ test('sidebar never shows ✕: tabs archive with a tray icon', () => {
 
 test('comments bar: Comments count jumps to the first card; need-you lives there; ? key help', () => {
   assert.match(REP, /id="cjump"[\s\S]*id="needBtn"[\s\S]*id="cfilter"/);
-  assert.match(REP, /\$\('#cjump'\)\.onclick=function\(\)\{var o=ordered\(\);if\(!o\.length\)return;navKeep=sheet\(\);focus\(o\[0\],true\)/);
+  assert.match(REP, /\$\('#cjump'\)\.onclick=function\(\)\{goFirst\(\)\}/);
+  assert.match(REP, /function goFirst\(\)\{var o=ordered\(\);if\(!o\.length\)return;navKeep=sheet\(\);focus\(o\[0\],true\)/);
+  assert.match(REP, /render\(true\);goFirst\(\)/);
   assert.match(REP, /id="keysBtn"/);
 });
 test('generated commands use the stable current path', async () => {
@@ -54,4 +56,24 @@ test('generated commands use the stable current path', async () => {
 test('the report knows it is inside the hub by a stable marker, not by a header button', () => {
   assert.match(HUB, /<html[^>]*data-report-hub/);
   assert.match(REP, /hasAttribute\("data-report-hub"\)/);
+});
+
+test('hotfix: tall pinned outline scrolls with the page, print hides the outline in every mode, diagrams wait until the tab is shown, light preloads only', () => {
+  assert.match(REP, /html\.in-hub\.ol-pin nav\.outline\.tall,html:not\(\.ol-hover\) nav\.outline\.tall\{position:static!important\}/);
+  assert.match(REP, /@media print\{html nav\.outline,html\.in-hub\.ol-pin nav\.outline,html\.in-hub\.ol-hover nav\.outline/);
+  assert.match(REP, /if\(!innerWidth\|\|!innerHeight\|\|document\.visibilityState==='hidden'\)/);
+  assert.match(HUB, /\(r\.size\|\|0\)<250000/);
+  assert.match(HUB, /requestIdleCallback/);
+  assert.match(REP, /html\.in-hub\.ol-hover nav\.outline\.open\{transform:none\}/);
+});
+test('H2: outline carets back (default open, remembered, Alt = all); Arc reveal motion; resizable sidebar; owner pill in the comments column', () => {
+  assert.match(REP, /nav\.outline \.car\{display:inline-block!important\}/);
+  assert.match(REP, /if\(e\.altKey\)lis\.forEach/);
+  assert.match(REP, /'ofold:'\+location\.pathname/);
+  assert.match(REP, /cubic-bezier\(\.2,\.8,\.2,1\)/);
+  assert.match(HUB, /cubic-bezier\(\.2,\.8,\.2,1\)/);
+  assert.match(HUB, /id='sideResize'/);
+  assert.match(HUB, /Math\.max\(200,Math\.min\(420/);
+  assert.match(REP, /id="ownerbar"/);
+  assert.doesNotMatch(HUB, /id="owner"/);
 });

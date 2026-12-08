@@ -53,7 +53,7 @@ Try the demo: `node scripts/hub.mjs add examples/demo-report.md --folder Demo`.
 - **Read fast.** Every thread is fully expanded. Filter chips (Open · Unread · Resolved · All) pick what you
   see, and ↑/↓ (j/k) step through that filter; threads with an unread agent reply are marked. Comments are grouped by section. Click one bar, point or diagram box to comment on
   just that item. Each outline row shows its words and comment count ("1.9k words · 💬 6"; click the count to
-  jump to those comments), a reading progress bar, focus mode (`f`), compact rows,
+  jump to those comments), a reading progress bar, focus mode (`f` or the Focus button),
   and Save as PDF (comments optional).
 - **Fast.** Recent tabs stay loaded and the next ones preload, so switching is instant; chart libraries load
   only for reports that use them. `node scripts/perf-check.mjs <hub url>` checks every interaction against a

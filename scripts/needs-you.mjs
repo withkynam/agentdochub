@@ -14,7 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { paths, loadHub, withLock, hubDir } from './hub-store.mjs';
 import { load as loadComments } from './comments-store.mjs';
-import { decisionId } from './blocks-more.mjs';
+import { decisionId, decisionOptions } from './blocks-more.mjs';
 import { isMain } from './is-main.mjs';
 
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -90,7 +90,8 @@ export function needsYou(dir = hubDir(), { seen = [] } = {}) {
       let spec; try { spec = JSON.parse(m[1]); } catch { return; }
       const id = decisionId(spec, n + 1), s = st[id];
       if (s && (s.choice || s.action)) return;
-      items.push({ kind: 'decision', ...base, text: oneLine(spec.question), at: created, target: { type: 'decision', id } });
+      const opts = decisionOptions(spec), rec = opts.find((o) => o.id === spec.recommended || o.label === spec.recommended);
+      items.push({ kind: 'decision', ...base, text: oneLine(spec.question), at: created, target: { type: 'decision', id }, options: opts.map((o) => ({ id: o.id, label: o.label })), recommended: rec ? rec.id : null });
     });
     // 3. unopened new report
     if (!r.opened && !seenSet.has(r.id)) items.push({ kind: 'new-report', ...base, text: oneLine(r.title), at: created, target: { type: 'report', id: r.id } });
