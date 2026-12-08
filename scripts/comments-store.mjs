@@ -4,6 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { withLock } from './hub-store.mjs';
+import { stamp, replay, machineId } from './oplog.mjs';
+import { apply, purgeDoc, parseMentions } from './comments-core.mjs';
+import { rid as id } from './oplog-core.mjs';
+import { load as loadHighlights, applyToFile as applyHighlight } from './highlights-store.mjs';
+export { apply, purgeDoc, parseMentions };
 
 export function commentsPathFor(reportPath) {
   const dir = path.dirname(reportPath);
@@ -26,86 +31,6 @@ export function save(file, doc) {
   fs.renameSync(tmp, file);
 }
 
-const id = () => crypto.randomBytes(5).toString('hex');
-const now = () => new Date().toISOString();
-const cleanAuthor = (a) => (a === 'claude' ? 'claude' : 'you');
-
-function needText(t) {
-  const s = String(t ?? '').trim();
-  if (!s) throw new Error('text is required');
-  if (s.length > 10000) throw new Error('text too long');
-  return s;
-}
-function thread(doc, threadId) {
-  const t = doc.threads.find((x) => x.id === threadId);
-  if (!t) throw new Error(`no thread ${threadId}`);
-  return t;
-}
-function message(t, messageId) {
-  const m = t.messages.find((x) => x.id === messageId);
-  if (!m) throw new Error(`no message ${messageId}`);
-  return m;
-}
-
-// Apply one operation to the doc (mutates) and return the doc.
-// ops: add {anchor, text, author}, reply {threadId, text, author}, edit {threadId, messageId, text},
-// delete {threadId, messageId?} (no messageId or last message = whole thread), resolve/reopen {threadId}.
-export function apply(doc, op) {
-  switch (op && op.op) {
-    case 'add': {
-      const a = op.anchor || {};
-      if (!a.quote) throw new Error('anchor.quote is required');
-      const anchor = {
-        headingId: String(a.headingId || ''),
-        quote: String(a.quote),
-        prefix: String(a.prefix || ''),
-        suffix: String(a.suffix || ''),
-        ...(a.block ? { block: String(a.block).slice(0, 80) } : {}),
-        ...(a.item ? { item: String(a.item).slice(0, 80) } : {}),
-        ...(a.inner ? { inner: 1 } : {}),
-      };
-      const t = { id: id(), anchor, status: 'open', messages: [{ id: id(), author: cleanAuthor(op.author), text: needText(op.text), at: now() }] };
-      doc.threads.push(t);
-      return doc;
-    }
-    case 'reply':
-      thread(doc, op.threadId).messages.push({ id: id(), author: cleanAuthor(op.author), text: needText(op.text), at: now() });
-      return doc;
-    case 'edit': {
-      const m = message(thread(doc, op.threadId), op.messageId);
-      m.text = needText(op.text);
-      m.edited = now();
-      return doc;
-    }
-    case 'delete': {
-      // Soft delete: nothing is removed from the file. `comments.mjs purge` removes for real.
-      const t = thread(doc, op.threadId);
-      const live = t.messages.filter((m) => !m.deleted);
-      if (op.messageId && live.length > 1) {
-        const m = message(t, op.messageId);
-        m.deleted = now();
-      } else {
-        if (t.status !== 'deleted') t.prevStatus = t.status;
-        t.status = 'deleted';
-        t.deleted = now();
-      }
-      return doc;
-    }
-    case 'restore': {
-      const t = thread(doc, op.threadId);
-      if (op.messageId) delete message(t, op.messageId).deleted;
-      else if (t.status === 'deleted') { t.status = t.prevStatus || 'open'; delete t.deleted; }
-      return doc;
-    }
-    case 'resolve':
-    case 'reopen':
-      thread(doc, op.threadId).status = op.op === 'resolve' ? 'resolved' : 'open';
-      return doc;
-    default:
-      throw new Error(`unknown op ${op && op.op}`);
-  }
-}
-
 export function logPathFor(commentsFile) {
   return commentsFile.endsWith('comments.json') ? commentsFile.replace(/comments\.json$/, 'comments.log.jsonl') : commentsFile + '.log.jsonl';
 }
@@ -113,14 +38,36 @@ export function logPathFor(commentsFile) {
 // Every change: apply ONE op to the current file, append it to the append-only log, then write.
 // The page can only send ops (never a whole file), so a stale tab cannot wipe other threads.
 export function applyToFile(file, op) {
-  return withLock(file + '.lock', () => applyLocked(file, op));
+  const doc = withLock(file + '.lock', () => applyLocked(file, op));
+  // after the comments lock is released (the highlight 'note' op takes the locks the other way round)
+  try { cascadeHighlights(file, op, doc); } catch (e) { console.warn(`highlight follow-up: ${e.message}`); }
+  return doc;
+}
+// A deleted thread takes its highlight with it (the highlight linked by threadId, or one on exactly the same
+// anchor); restoring the thread brings back the highlights it removed. Both are normal logged highlight ops.
+const sameAnchor = (a, b) => ['quote', 'headingId', 'prefix', 'suffix', 'block', 'item'].every((k) => String(a[k] || '') === String(b[k] || ''));
+function cascadeHighlights(file, op, doc) {
+  if (!op || !op.threadId || !(op.op === 'delete' || (op.op === 'restore' && !op.messageId))) return;
+  const t = doc.threads.find((x) => x.id === op.threadId), hf = file.replace(/comments\.json$/, 'highlights.json');
+  if (!t || hf === file || !fs.existsSync(hf)) return;
+  const via = `thread:${t.id}`;
+  for (const h of loadHighlights(hf).highlights) {
+    if (op.op === 'delete' && t.status === 'deleted' && !h.deleted && (h.threadId === t.id || sameAnchor(h.anchor, t.anchor))) applyHighlight(hf, { op: 'remove', id: h.id, via });
+    if (op.op === 'restore' && t.status !== 'deleted' && h.deleted && h.removedWith === via) applyHighlight(hf, { op: 'restore', id: h.id });
+  }
 }
 function applyLocked(file, op) {
   const before = load(file);
-  const known = new Set(before.threads.flatMap((t) => [t.id, ...t.messages.map((m) => m.id)]));
-  const doc = apply(before, op);
-  const created = doc.threads.flatMap((t) => [t.id, ...t.messages.map((m) => m.id)]).filter((x) => !known.has(x));
-  fs.appendFileSync(logPathFor(file), JSON.stringify({ at: now(), op, created }) + '\n');
+  const st = stamp(path.dirname(file));
+  // fix the new ids in the op itself so every clone replays the same document
+  if (op && (op.op === 'add' || op.op === 'reply')) { const { mentioned: _drop, ...rest } = op; const men = parseMentions(op.text); op = { ...rest, mid: id(), ...(op.op === 'add' ? { tid: id() } : {}), ...(men.length ? { mentioned: men } : {}) }; }
+  if (op && (op.op === 'add' || op.op === 'reply') && op.author === 'claude' && !(op.agent && typeof op.agent === 'object') && fs.existsSync(path.join(path.dirname(file), '..', '..', '.git'))) {
+    const login = String(st.by.email || '').split('@')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    op = { ...op, agent: { name: process.env.CLAUDE_SESSION_NAME || process.env.REPORT_AUTHOR || 'claude', person: login, personName: st.by.name, machine: machineId(path.dirname(file)) } };
+  }
+  const doc = apply(before, op, st);
+  const created = op.op === 'add' ? [op.tid, op.mid] : op.op === 'reply' ? [op.mid] : [];
+  fs.appendFileSync(logPathFor(file), JSON.stringify({ ...st, op, created }) + '\n');
   save(file, doc);
   return doc;
 }
@@ -134,9 +81,22 @@ function purgeLocked(file) {
   const n = doc.threads.length;
   doc.threads = doc.threads.filter((t) => t.status !== 'deleted');
   for (const t of doc.threads) t.messages = t.messages.filter((m) => !m.deleted);
-  fs.appendFileSync(logPathFor(file), JSON.stringify({ at: now(), op: { op: 'purge' }, removedThreads: n - doc.threads.length }) + '\n');
+  fs.appendFileSync(logPathFor(file), JSON.stringify({ ...stamp(path.dirname(file)), op: { op: 'purge' }, removedThreads: n - doc.threads.length }) + '\n');
   save(file, doc);
   return n - doc.threads.length;
+}
+
+// Rebuild comments.json from comments.log.jsonl (team sync, after a pull). Old lines get their ids from `created`.
+export function replayLog(logFile) {
+  return replay(logFile, () => ({ threads: [] }), (doc, e) => {
+    let op = e.op;
+    if (op.op === 'purge') return purgeDoc(doc);
+    if (!op.mid && Array.isArray(e.created)) {
+      if (op.op === 'add' && e.created.length >= 2) op = { ...op, tid: e.created[0], mid: e.created[1] };
+      if (op.op === 'reply' && e.created.length >= 1) op = { ...op, mid: e.created[0] };
+    }
+    return apply(doc, op, { at: e.at, by: e.by });
+  });
 }
 
 export { localTime } from './config.mjs';

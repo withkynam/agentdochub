@@ -38,8 +38,12 @@ body.autohide #edge{display:block}
 @media (hover:none){.row .more{display:inline-flex}}
 .cnt{min-width:18px;padding:0 5px;border-radius:9px;background:var(--facc);color:#fff;font-size:11px;line-height:18px;text-align:center;font-weight:700}
 .kids{display:grid;grid-template-rows:1fr;transition:grid-template-rows .22s ease}
-.kids>div{overflow:hidden;padding-left:22px}
-.fold.closed .kids{grid-template-rows:0fr}
+.kids>div{overflow:hidden;padding-left:14px;position:relative}
+.fold.closed>.kids{grid-template-rows:0fr}
+/* nested folders: nesting shown by indentation only (no guide lines), caret in the row's left padding, roll-up badges when closed */
+.row.folder{position:relative}.folder .car{position:absolute;left:-1px;top:50%;width:12px;height:12px;margin-top:-6px;display:flex;align-items:center;justify-content:center;color:var(--smut);transition:transform .18s ease}
+.fold.closed>.folder .car{transform:rotate(-90deg)}
+.fold:not(.closed)>.folder .roll{display:none}
 .divider{height:1px;background:var(--sdiv);margin:10px 8px}
 .add{color:var(--smut);font-weight:500}.add:hover{color:var(--sfg)}
 .sec{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--smut);padding:10px 10px 4px;display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
@@ -47,7 +51,7 @@ body.autohide #edge{display:block}
 .drop-before{box-shadow:inset 0 2px 0 var(--facc)}
 .drop-into{background:color-mix(in srgb,var(--facc) 25%,transparent)!important}
 .row.dragging{opacity:.4}
-.empty{color:var(--smut);padding:6px 10px;font-size:13px}
+.empty{color:var(--smut);padding:6px 10px;font-size:13px}.kids .empty{font-size:11.5px;font-style:italic;opacity:.6;padding:2px 10px 4px;border:0}
 .spacer{flex:1;min-height:8px}
 .srch{padding:2px 14px 8px}.srch input{width:100%;font:inherit;font-size:14px;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid transparent;background:var(--shov);color:var(--sfg)}.srch input:focus{outline:none;border-color:var(--facc)}
 #results{flex:1;overflow:auto;padding:0 10px 16px}.res{padding:8px 10px;border-radius:10px;cursor:pointer}.res:hover,.res.on{background:var(--shov)}.res b{display:block;font-size:14px}.res span{display:block;font-size:12px;color:var(--smut);line-height:1.35;margin-top:2px}.res mark{background:color-mix(in srgb,var(--facc) 35%,transparent);color:inherit;border-radius:3px}
@@ -106,6 +110,10 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
 #sideResize{position:absolute;top:0;right:0;bottom:0;width:6px;cursor:col-resize;z-index:25}#sideResize::after{content:'';position:absolute;top:0;bottom:0;right:0;width:2px;border-radius:1px;background:transparent;transition:background .15s}
 #sideResize:hover::after,body.resizing #sideResize::after{background:var(--facc)}body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!important}body.resizing iframe{pointer-events:none}
 @media (max-width:900px){#sideResize{display:none}}
+#syncBtn .sdot2{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2f9e75;vertical-align:middle}#syncBtn.ahead .sdot2,#syncBtn.behind .sdot2{background:#d9a640}#syncBtn.err .sdot2{background:#c0392b}#syncBtn.busy .sdot2{animation:spulse 1s infinite}
+@keyframes spulse{50%{opacity:.3}}
+.teamrow{font-size:12.5px;color:var(--smut);padding:6px 14px;display:flex;gap:10px}.teamrow a{color:var(--smut);cursor:pointer;text-decoration:underline;text-underline-offset:2px}.teamrow a:hover{color:var(--sfg)}
+#inboxSlot{padding:0 10px 4px}#inboxSlot .row.ny{margin:0}.row.ny .ic.inbox-ic{color:var(--facc)!important;background:none!important}.inbox-ic{display:inline-flex;align-items:center;justify-content:center;background:none!important;color:var(--facc)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Needs you: pinned sidebar item + middle-column list */
 .row.ny{margin-bottom:6px}.row.ny .ic{background:var(--facc);color:#fff;font-weight:800}.row.ny .cnt.zero{background:transparent;color:var(--smut);font-weight:600}
@@ -120,15 +128,38 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
 .nyr .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.nyr .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .nyr textarea{width:100%;min-height:56px;font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);resize:vertical}
 @media (max-width:900px){#needs{padding:12px 10px 40px}.nyr .t1{flex-wrap:wrap}.nyr .meta{margin-left:0;width:100%}.nyr .acts .btn{min-height:40px}}
+/* Inbox filters (team): For me / Everyone, type chips, person / report / folder */
+.nyf{max-width:860px;margin:0 auto 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.nyf .seg{display:inline-flex;border:1px solid var(--bd);border-radius:9px;overflow:hidden}.nyf .seg .btn{border:0;border-radius:0}.nyf .seg .btn.on,.nyf .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.nyf .chip{min-height:32px;padding:0 10px;border-radius:16px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font-size:13px;cursor:pointer}
+.nyf select{min-height:32px;max-width:180px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font-size:13px;padding:0 6px}
+.nyr.k-mention .k{background:#7b5cd6}
+@media (max-width:900px){.nyf .chip,.nyf select,.nyf .seg .btn{min-height:40px}.nyf select{max-width:46%}}
+/* Contributor avatars: a wrapping grid under the Inbox row; click = show only that person's reports */
+#peopleGrid{padding:2px 12px 6px;min-width:0}#peopleGrid .pg{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.pav{position:relative;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--card);color:var(--fg);cursor:pointer;box-shadow:0 0 0 1px var(--bd)}
+.pav img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}.pav .in{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.pav.on{box-shadow:0 0 0 2px var(--acc)}.pav .pdot{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;border:2px solid var(--bg);background:#2f9e75}.pav .pdot.idle{background:#c79a2b}
+.pchip{display:inline-flex;align-items:center;gap:2px;margin-top:6px;padding:0 2px 0 10px;border-radius:14px;background:color-mix(in srgb,var(--acc) 14%,transparent);font-size:12px;max-width:100%}.pchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pchip .ib{min-width:28px;min-height:28px}
+@media (max-width:900px){.pav{width:40px;height:40px}.pav .in{font-size:13px}.pchip .ib{min-width:40px;min-height:40px}}
+/* Sign in on phone: QR dialog (the token itself is never shown as text) */
+#phoneDlg{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);padding:16px}
+#phoneDlg .pd{width:min(380px,100%);max-height:100%;overflow:auto;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px 16px}
+#phoneDlg .pdh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}#phoneDlg .pdh .ib{min-width:36px;min-height:36px;font-size:18px}
+#phoneBody p{margin:6px 0;font-size:13px;color:var(--mut)}#phoneBody .qr{width:240px;max-width:100%;margin:6px auto;display:block;border-radius:8px}#phoneBody .warn{color:#c0563a}
+#phoneBody input{width:100%;font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg)}#phoneBody .row2{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 </style>
 </head>
 <body>
 <div id="edge"></div>
 <div id="scrim"></div>
+<div id="phoneDlg" role="dialog" aria-modal="true" aria-labelledby="phoneT" hidden><div class="pd"><div class="pdh"><b id="phoneT">Sign in on phone</b><button class="ib" id="phoneX" type="button" aria-label="Close">×</button></div><div id="phoneBody"></div></div></div>
 <aside id="side" aria-label="Reports">
   <div class="sh"><span class="t">Reports</span>
         <button class="ib" id="pinBtn" title="Keep sidebar open / auto-hide (Ctrl or ⌘ + \)" aria-label="Toggle sidebar mode">⇤</button>
   </div>
+  <div id="inboxSlot"></div>
+  <div id="peopleGrid" aria-label="Contributors" hidden></div>
   <div class="srch"><input id="q" type="search" placeholder="Search reports  (/)" aria-label="Search reports" autocomplete="off"></div>
   <div id="list"></div>
   <div id="results" hidden></div>
@@ -140,16 +171,20 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     <span class="title" id="title">Report Hub</span>
     <button class="btn" id="focusBtn" hidden title="Focus mode: hide both side columns (f)" aria-pressed="false">⤢ <span class="lbl">Focus</span></button>
     <span class="split" id="pdfWrap" hidden><button class="btn" id="pdfBtn" title="Save as PDF (Alt-click: with comments)">PDF</button><button class="btn caret" id="pdfMore" title="More PDF options" aria-label="More PDF options"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>
+    <button class="btn" id="syncBtn" hidden title="Sync with your team"><span class="sdot2"></span> <span class="lbl">Sync</span></button>
+    <button class="btn" id="phoneBtn" hidden title="Sign in on phone: show a QR code for the phone app">📱 <span class="lbl">Phone</span></button>
     <span class="sp" aria-hidden="true"></span>
-    <button class="btn" id="sendBtn" hidden title="Send every open comment on this report to its owner session">➤ <span class="lbl">Send to agent</span></button>
+    <button class="btn" id="sendBtn" hidden title="Send every open comment on this report to its agent session">➤ <span class="lbl">Send to agent</span></button>
     <button class="btn" id="copyRef" hidden title="Copies this report&#39;s path, comments and follow-up command, so you can paste it to any agent">⧉ <span class="lbl">Copy comment reference</span></button>
     <button class="btn" id="hubOutline" hidden>Outline</button>
   </div>
   <iframe id="frame" class="rf" title="Report" hidden></iframe>
-  <div id="needs" hidden aria-label="Needs you"></div>
+  <div id="needs" hidden aria-label="Inbox"></div>
   <div id="blank">No report yet. Add one with <code>hub.mjs add report.md</code>.</div>
 </div>
 <div id="toast"></div>
+<!-- no-dialogs: shared inline confirm/input/toast (templates/inline-ui.js) -->
+<script src="ui/inline-ui.js"></script>
 <script>
 (function(){
   var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
@@ -173,16 +208,25 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     rz.addEventListener('pointermove',mv);rz.addEventListener('pointerup',up)});
   rz.addEventListener('dblclick',function(){document.documentElement.style.removeProperty('--sidew');ls.set('sidew',0)});
   side.addEventListener('mouseenter',function(){clearTimeout(sideT)});
-  side.addEventListener('mouseleave',function(){if(document.body.classList.contains('autohide')&&!menuEl&&!phone()&&!document.body.classList.contains('resizing')){clearTimeout(sideT);sideT=setTimeout(function(){side.classList.remove('show')},300)}});
+  // the hover panel never closes while the pointer is inside it (or inside a menu/picker it opened), whatever
+  // re-renders, clicks, drags or scrolls happen; only a real leave (+300 ms grace), Esc or pin/unpin closes it
+  var ptr={x:-1,y:-1};document.addEventListener('pointermove',function(e){ptr.x=e.clientX;ptr.y=e.clientY},{passive:true,capture:true});
+  function inSide(){var r=side.getBoundingClientRect();return ptr.x>=r.left&&ptr.x<=r.right+2&&ptr.y>=r.top&&ptr.y<=r.bottom}
+  function sideClose(){clearTimeout(sideT);sideT=setTimeout(function(){if(!document.body.classList.contains('autohide')||phone())return;
+    if(menuEl||dragId||document.body.classList.contains('resizing')||list.querySelector('input.rn')||inSide()){sideClose();return}side.classList.remove('show')},300)}
+  // a real leave (into the report frame, or off the panel) moves our pointer record outside: the frame sends us no more moves
+  side.addEventListener('mouseleave',function(e){var to=e.relatedTarget;if(!to||!(side.contains(to)||(menuEl&&menuEl.contains(to)))){ptr.x=-9999;ptr.y=-9999}if(document.body.classList.contains('autohide')&&!phone())sideClose()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.body.classList.contains('autohide')&&side.classList.contains('show')&&!menuEl&&!list.querySelector('input.rn'))side.classList.remove('show')});
   function openDrawer(o){side.classList.toggle('show',o);$('#scrim').classList.toggle('on',o)}
   $('#sideBtn').onclick=function(){openDrawer(true)};$('#scrim').onclick=function(){openDrawer(false)};
   document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&e.key==='\\'){e.preventDefault();toggleMode()}if(e.key==='Escape')closeMenu()});
   applyMode();addEventListener('resize',applyMode);
   // ---------- data ----------
-  function post(op){return fetch('hub',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(op)}).then(function(r){return r.json()}).then(function(d){if(d.error)throw new Error(d.error);set(d)}).catch(function(e){toast('Failed: '+e.message)})}
+  function post(op){return fetch('hub',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(op)}).then(function(r){return r.json()}).then(function(d){if(d.error)throw new Error(d.error);set(d);return true}).catch(function(e){toast('Failed: '+e.message,{err:true});return false})}
   // ---------- live: server events (SSE) with the 2 s poll as fallback ----------
   var prevV=null,designPending=false;
-  function set(d){var s=JSON.stringify(d);if(s===last)return;last=s;var old=prevV;prevV={};
+  function set(d){/* no-dialogs: hold a sidebar repaint while an inline question is open there, apply it after */if(window.InlineUI&&InlineUI.isOpen(list)){set._held=d;if(!set._wait){set._wait=1;InlineUI.whenIdle(function(){set._wait=0;var h=set._held;set._held=null;if(h)set(h)})}return}
+    var s=JSON.stringify(d);if(s===last)return;last=s;var old=prevV;prevV={};
     d.reports.forEach(function(r){prevV[r.id]=r.v});
     if(old&&seen){d.reports.forEach(function(r){if(r.deleted)return;
       if(!(r.id in old)){toast('New tab: '+r.title);status();return}
@@ -197,17 +241,46 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   var es=null;function connect(){if(!window.EventSource)return;try{es=new EventSource('events')}catch(e){return}
     es.onmessage=function(m){var ev;try{ev=JSON.parse(m.data)}catch(e){return}
       if(ev.type==='needs-you'){fetchNeeds();return}
+      if(ev.type==='hello'){if(window.__BUILD&&ev.build&&ev.build!==window.__BUILD){var go2=function(){if(hasDraft()){setTimeout(go2,3000);return}var w=fwin();try{if(w&&w.__live)w.__live.save()}catch(e){}try{sessionStorage.setItem('hub.toast','Hub updated')}catch(e){}location.reload()};go2()}return}
       if(ev.type==='hub'||ev.type==='report'){poll(true)}
       else if(ev.type==='design'){designPending=true;poll(true)}
+      else if(ev.type==='edits'){if(ev.id===current){var we=fwin();try{we.__live.refresh('edits')}catch(e){}}}
       else if(ev.type==='comments'||ev.type==='decisions'||ev.type==='checklist'||ev.type==='highlights'){if(ev.id===current){var w=fwin();try{w.__live.refresh(ev.type)}catch(e){}}if(ev.type==='comments')poll(true);if(ev.id!==current&&ev.type==='comments'){seen[ev.id]=0;ls.set('seen',seen);last='';poll(true)}}
       else if(ev.type==='hub-ui'){var go=function(){if(hasDraft()){setTimeout(go,3000);return}var w=fwin();try{if(w&&w.__live)w.__live.save()}catch(e){}try{sessionStorage.setItem('hub.toast','Design updated')}catch(e){}location.reload()};go()}};
     es.onerror=function(){/* the 2 s poll keeps working; EventSource retries by itself */}}
   connect();
+  // ---------- team sync (git-backed store) ----------
+  var team={enabled:false};
+  function paintTeam(t){team=t||team;var b=$('#syncBtn');b.hidden=!team.enabled;if(!team.enabled)return;
+    b.classList.toggle('ahead',team.ahead>0);b.classList.toggle('behind',team.behind>0);b.classList.toggle('err',!!team.error);b.classList.toggle('busy',!!team.syncing);
+    b.title=team.error?('Sync problem: '+team.error):('Team sync · '+(team.ahead?team.ahead+' to send · ':'')+(team.behind?team.behind+' to get · ':'')+(team.lastSync?'last '+new Date(team.lastSync).toLocaleTimeString():'not synced yet'))+'\nSyncs every 30 s and after each change'}
+  function teamStatus(){return fetch('team/status').then(function(r){return r.json()}).then(function(t){paintTeam(t);drawTeamRow()}).catch(function(){})}
+  var seenNotice={};function notices(list){(list||[]).forEach(function(n){if(seenNotice[n.id])return;seenNotice[n.id]=1;toast((n.report||n.file)+': a newer edit replaced '+(n.kept==='theirs'?'your copy (kept in history)':'theirs'))})}
+  $('#syncBtn').onclick=function(){var b=this;b.classList.add('busy');fetch('team/sync',{method:'POST'}).then(function(r){return r.json()}).then(function(t){paintTeam(t);notices(t.replaced);toast(t.error?'Sync problem: '+t.error:'Synced');poll(true)}).catch(function(){toast('Sync failed (hub down?)')}).then(function(){b.classList.remove('busy')})};
+  addEventListener('focus',function(){if(team.enabled)fetch('team/sync-now',{method:'POST'}).then(function(r){return r.json()}).then(function(t){paintTeam(t);notices(t.replaced)}).catch(function(){})});
+  if(es)es.addEventListener('message',function(m){try{var ev=JSON.parse(m.data);if(ev.type==='team'){paintTeam(ev);notices(ev.notices);if(ev.footer&&ev.footer.people&&typeof drawPeople==='function'){ppl=ev.footer.people;drawPeople()}}}catch(e){}});
+  function drawTeamRow(){var old=$('.teamrow',list);if(old)old.remove();if(team.enabled)return;var r=el('div','teamrow');var a1=el('a',null,'Set up team'),a2=el('a',null,'Join team');r.appendChild(el('span',null,'Team:'));r.appendChild(a1);r.appendChild(a2);
+    // no-dialogs: setup = inline confirm on the row; join = inline input; the join command is copied + shown in a toast
+    a1.onclick=function(){InlineUI.confirm(r,{text:'Create a PRIVATE GitHub repo for these reports and start syncing? (needs the gh CLI signed in)',ok:'Create repo',ms:15000}).then(function(ok){if(!ok)return;toast('Setting up…',{ms:30000});fetch('team/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}).then(function(x){return x.json()}).then(function(t){if(t.error){toast('Setup failed: '+t.error,{err:true,ms:8000});return}paintTeam(t);drawTeamRow();
+      try{navigator.clipboard.writeText(t.join||'')}catch(e){}toast('Team ready. Teammates run this once (copied): '+(t.join||''),{ms:15000})}).catch(function(){toast('Setup failed: the hub is not answering. Check it is running, then try again.',{err:true,ms:8000})})})};
+    a2.onclick=function(){InlineUI.input(r,{label:'Team repo',placeholder:'owner/name or URL',ok:'Join'}).then(function(repo){if(!repo)return;fetch('team/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({repo:repo})}).then(function(x){return x.json()}).then(function(t){toast(t.error?'Join failed: '+t.error:'Joined. Restart the hub to switch to the team store.',t.error?{err:true,ms:8000}:{ms:8000})}).catch(function(){toast('Join failed: the hub is not answering. Check it is running, then try again.',{err:true,ms:8000})})})};
+    var add=$('.row.add',list);if(add)add.after(r);else list.appendChild(r)}
+  teamStatus();setInterval(function(){if(!document.hidden)teamStatus()},15000);
   try{var tt=sessionStorage.getItem('hub.toast');if(tt){sessionStorage.removeItem('hub.toast');setTimeout(function(){toast(tt)},600)}}catch(e){}
   function poll(force){if(dragId||(menuEl&&!force)||list.querySelector('input.rn'))return;fetch('hub.json').then(function(r){return r.json()}).then(set).catch(function(){})}
   setInterval(poll,2000);
   var live=function(r){return !r.deleted};
-  var folderOf=function(r){var f=hub.folders.find(function(x){return x.id===r.folder&&!x.deleted});return f||null};
+  // nested folders: f.parent = raw parent id, f.pid = effective parent (server-resolved; a deleted folder lifts its children)
+  var fById=function(id){return hub.folders.find(function(x){return x.id===id})};
+  var folderOf=function(r){var id=r.folder,n=0;while(id&&n++<20){var f=fById(id);if(!f)return null;if(!f.deleted)return f;id=f.parent||null}return null};
+  function fParent(f){return f.pid!==undefined?(f.pid?fById(f.pid)||null:null):folderOf({folder:f.parent})}
+  function fAnc(f){var a=[],p=fParent(f),n=0;while(p&&n++<20){a.unshift(p);p=fParent(p)}return a}
+  function fPath(f){return fAnc(f).concat([f]).map(function(x){return x.name}).join(' / ')}
+  function fArch(f){return !!f&&(f.archived||fAnc(f).some(function(a){return a.archived}))}
+  function fDepth(f){return fAnc(f).length+1}
+  function fKids(fid){return (hub.order&&hub.order[fid])||[]}
+  function fTabs(fid,acc,d){acc=acc||[];d=d||0;if(d>8)return acc;fKids(fid).forEach(function(k){var id=k.slice(2);if(k[0]==='f')fTabs(id,acc,d+1);else{var r=hub.reports.find(function(x){return x.id===id});if(r)acc.push(r)}});return acc}
+  function fHeight(fid,d){var m=0;d=d||0;if(d<8)fKids(fid).forEach(function(k){if(k[0]==='f')m=Math.max(m,fHeight(k.slice(2),d+1))});return 1+m}
   // ---------- draw ----------
   function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
   var FOLDER_C='<svg viewBox="0 0 24 24"><path class="back" d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.6 0 1.2.25 1.6.7l1.2 1.3h6.6A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>';
@@ -229,55 +302,63 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     t.onclick=function(e){var now=Date.now();if(lastTab.id===r.id&&now-lastTab.at<380&&!r.archived&&!e.target.closest('.ic')){lastTab.at=0;var l=$('.tab[data-id="'+r.id+'"] .lbl',list);if(l)inlineRename('report',r,l);return}lastTab={id:r.id,at:now};go(r.id)};t.oncontextmenu=function(e){e.preventDefault();reportMenu(r,e)};
     if(!isArch(r))draggable(t,'tab',r.id);
     return t}
-  function folderBlock(f,items){
-    var key='closed.'+f.id,box=el('div','fold'+(ls.get(key,false)?' closed':''));
-    var h=el('div','row folder'),ic=el('span','ic');ic.innerHTML=box.classList.contains('closed')?FOLDER_C:FOLDER_O;h.appendChild(ic);h.appendChild(el('span','lbl',f.name));
-    var n=items.reduce(function(a,r){return a+(r.open||0)},0);if(n&&box.classList.contains('closed'))h.appendChild(el('span','cnt',String(n)));
+  var CARET='<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // one level of the tree (top level or a folder's children), in the saved order; returns how many rows it drew
+  function renderKeys(box,keys,depth){var n=0;keys.forEach(function(k){var id=k.slice(2);
+      if(k[0]==='f'){var f=hub.folders.find(function(x){return x.id===id&&!x.deleted&&!x.archived});if(f&&depth<6&&(!pplF||(function(ts){ts=fTabs(f.id).filter(function(r){return live(r)&&!r.pinned&&!isArch(r)});return !ts.length||ts.some(pf)})())){box.appendChild(folderBlock(f,depth));n++}}
+      else{var r=hub.reports.find(function(x){return x.id===id&&live(x)&&!x.pinned&&!isArch(x)&&pf(x)});if(r){var t=tab(r);t.dataset.depth=depth;box.appendChild(t);n++}}});
+    return n}
+  function folderBlock(f,depth){
+    var key='closed.'+f.id,box=el('div','fold'+(ls.get(key,false)?' closed':''));box.dataset.depth=depth;
+    var h=el('div','row folder'),car=el('span','car'),ic=el('span','ic');car.innerHTML=CARET;h.appendChild(car);h.appendChild(ic);h.appendChild(el('span','lbl',f.name));
+    // counts roll up: open comments and unread tabs of every subfolder show on the folder while it is closed
+    var all=fTabs(f.id).filter(function(r){return live(r)&&!r.pinned&&!isArch(r)}),n=all.reduce(function(a,r){return a+(r.open||0)},0),unread=all.some(function(r){return !seen[r.id]});
+    if(n)h.appendChild(el('span','cnt roll',String(n)));
+    var paint=function(){var c=box.classList.contains('closed');if(f.icon){ic.innerHTML='';if(/^#[0-9a-f]{6}$/i.test(f.icon)){ic.style.background=f.icon;ic.style.color='#fff';ic.style.borderRadius='6px';ic.textContent=(f.name.match(/[A-Za-z0-9]/)||['•'])[0].toUpperCase()}else{ic.classList.add('emoji');ic.textContent=f.icon}}else ic.innerHTML=c?FOLDER_C:FOLDER_O;
+      if(unread)ic.appendChild(el('span','dot roll'))};paint();
     var mb=el('button','ib more','⋯');mb.setAttribute('aria-label','Folder menu');mb.onclick=function(e){e.stopPropagation();folderMenu(f,e)};h.appendChild(mb);
-    if(f.icon){ic.innerHTML='';if(/^#[0-9a-f]{6}$/i.test(f.icon)){ic.style.background=f.icon;ic.style.color='#fff';ic.style.borderRadius='6px';ic.textContent=(f.name.match(/[A-Za-z0-9]/)||['•'])[0].toUpperCase()}else{ic.classList.add('emoji');ic.textContent=f.icon}}
     ic.title='Change icon';ic.addEventListener('click',function(e){e.stopPropagation();pickIcon('folder',f,ic)});
     var flb=h.querySelector('.lbl');if(flb)flb.addEventListener('dblclick',function(e){e.stopPropagation();inlineRename('folder',f,flb)});
-    h.onclick=function(){var c=!box.classList.contains('closed');box.classList.toggle('closed',c);if(!f.icon)ic.innerHTML=c?FOLDER_C:FOLDER_O;ls.set(key,c)};h.oncontextmenu=function(e){e.preventDefault();folderMenu(f,e)};
+    h.onclick=function(){var c=!box.classList.contains('closed');box.classList.toggle('closed',c);paint();ls.set(key,c)};h.oncontextmenu=function(e){e.preventDefault();folderMenu(f,e)};
+    h.setAttribute('aria-expanded',String(!box.classList.contains('closed')));
     box.dataset.fid=f.id;draggable(h,'folder',f.id);
-    var kids=el('div','kids'),inner=el('div');items.forEach(function(r){inner.appendChild(tab(r))});if(!items.length)inner.appendChild(el('div','empty','Empty. Drag a report here.'));
+    var kids=el('div','kids'),inner=el('div');if(!renderKeys(inner,fKids(f.id),depth+1))inner.appendChild(el('div','empty','Drop reports here'));
     kids.appendChild(inner);box.appendChild(h);box.appendChild(kids);return box}
   function section(name,key,fill,defClosed){var closed=ls.get('sec.'+key,!!defClosed),s=el('div','sec'+(closed?' closed':''));s.appendChild(el('span','car','▾'));s.appendChild(el('span',null,name));
-    var body=el('div','kids'+(closed?'':''));var inner=el('div');inner.style.paddingLeft='0';body.appendChild(inner);if(closed)body.style.gridTemplateRows='0fr';
+    var body=el('div','kids'+(closed?'':''));var inner=el('div');inner.style.paddingLeft='0';inner.style.minHeight='0';inner.style.overflow='hidden';/* no-dialogs fix: a closed section hid nothing (rows showed but took no clicks) */body.appendChild(inner);if(closed)body.style.gridTemplateRows='0fr';
     s.onclick=function(){var c=!s.classList.contains('closed');s.classList.toggle('closed',c);body.style.gridTemplateRows=c?'0fr':'1fr';ls.set('sec.'+key,c)};fill(inner);list.appendChild(s);list.appendChild(body)}
   function draw(){
     var sc=list.scrollTop;list.innerHTML='';
     if(!seen){seen={};hub.reports.forEach(function(r){seen[r.id]=1});ls.set('seen',seen)}
-    var rs=hub.reports.filter(live),active=rs.filter(function(r){return !isArch(r)});
+    var rs=hub.reports.filter(live),active=rs.filter(function(r){return !isArch(r)&&pf(r)});
     var rest=active.filter(function(r){return !r.pinned});
     var pinned=active.filter(function(r){return r.pinned});
-    list.appendChild(nyRow());
+    var slot=$('#inboxSlot');slot.innerHTML='';slot.appendChild(nyRow());
     if(pinned.length){var pins=el('div','pins');pins.appendChild(el('div','sec','Pinned'));pinned.forEach(function(r){pins.appendChild(tab(r))});list.appendChild(pins)}
-    (hub.top||[]).forEach(function(k){var id=k.slice(2);
-      if(k[0]==='f'){var f=hub.folders.find(function(x){return x.id===id&&!x.deleted&&!x.archived});if(f)list.appendChild(folderBlock(f,rest.filter(function(r){return folderOf(r)===f})))}
-      else{var r=rest.find(function(x){return x.id===id&&!folderOf(x)});if(r)list.appendChild(tab(r))}});
+    renderKeys(list,hub.top||[],0);
     if(!rs.length)list.appendChild(el('div','empty','No reports yet. Add one with hub.mjs add.'));
     list.appendChild(el('div','divider'));
-    var nf=el('div','row add');nf.innerHTML='<span class="ic" style="color:inherit;font-size:20px;font-weight:400">+</span><span class="lbl">New folder</span>';nf.onclick=newFolder;list.appendChild(nf);
-    list.appendChild(el('div','spacer'));
+    var nf=el('div','row add');nf.innerHTML='<span class="ic" style="color:inherit;font-size:20px;font-weight:400">+</span><span class="lbl">New folder</span>';nf.onclick=function(){newFolder(null)};list.appendChild(nf);
+    list.appendChild(el('div','spacer'));if(typeof drawTeamRow==='function')setTimeout(drawTeamRow,0);
 
-    var archF=hub.folders.filter(function(f){return !f.deleted&&f.archived}),archR=rs.filter(function(r){return r.archived&&!(folderOf(r)&&folderOf(r).archived)});
+    var archF=hub.folders.filter(function(f){return !f.deleted&&f.archived&&!fAnc(f).some(function(a){return a.archived})}),archR=rs.filter(function(r){return r.archived&&!fArch(folderOf(r))});
     var nArch=archF.length+archR.length;
     if(nArch)section('Archived ('+nArch+')','archived',function(b){b.classList.add('arch');
-      archF.forEach(function(f){var h=el('div','row folder'),ic=el('span','ic');ic.innerHTML=FOLDER_C;h.appendChild(ic);h.appendChild(el('span','lbl',f.name));h.appendChild(acts('folder',f.id,f.name));h.dataset.afid=f.id;b.appendChild(h);
-        var sub=el('div','fsub');rs.filter(function(r){return folderOf(r)===f}).forEach(function(r){sub.appendChild(tab(r))});b.appendChild(sub)});
+      archF.forEach(function(f){var h=el('div','row folder'),ic=el('span','ic');ic.innerHTML=FOLDER_C;h.appendChild(ic);h.appendChild(el('span','lbl',fPath(f)));h.appendChild(acts('folder',f.id,f.name));h.dataset.afid=f.id;b.appendChild(h);
+        var sub=el('div','fsub');fTabs(f.id).filter(live).forEach(function(r){sub.appendChild(tab(r))});b.appendChild(sub)});
       archR.forEach(function(r){var t=tab(r);t.insertBefore(acts('report',r.id,r.title),t.querySelector('.more'));b.appendChild(t)})},true);
     list.scrollTop=sc}
-  function isArch(r){return r.archived||(folderOf(r)&&folderOf(r).archived)}
+  function isArch(r){return r.archived||fArch(folderOf(r))}
   function acts(kind,id,name){var w=el('span','acts'),rb=el('button','ib rs','↺'),db=el('button','ib rs','🗑');rb.title='Restore';rb.setAttribute('aria-label','Restore '+name);db.title='Delete (soft; purge only with the CLI)';db.setAttribute('aria-label','Delete '+name);
     rb.onclick=function(e){e.stopPropagation();post(kind==='folder'?{op:'folder-restore',id:id}:{op:'unarchive',id:id});toast('Restored')};
-    db.onclick=function(e){e.stopPropagation();if(confirm('Delete "'+name+'"? It is hidden, not erased (purge only with the CLI).'))post(kind==='folder'?{op:'folder-delete',id:id}:{op:'delete',id:id})};
+    db.onclick=function(e){e.stopPropagation();var it=(kind==='folder'?hub.folders:hub.reports).filter(function(x){return x.id===id})[0]||{id:id};askDelete(w.parentNode,kind,it,name,'It is hidden, not erased.')}; // no-dialogs
     w.appendChild(rb);w.appendChild(db);return w}
   // ---------- drag and drop (mouse + touch long-press), Arc/Finder style ----------
   // Tabs: drop between any tabs (in or out of folders), onto a folder row (into it), or above/below folders (top level).
   // Folders: reorder at the top level. A line shows where it lands; the list auto-scrolls near its edges.
   var drag=null,line=el('div','dropline'),lastTap=0;
   function dragStart(kind,id,row,x,y){
-    drag={kind:kind,id:id,row:row,target:null,x:x,y:y,raf:0};dragId=id;closeMenu();
+    drag={kind:kind,id:id,row:row,box:kind==='folder'?row.parentNode:null,target:null,x:x,y:y,raf:0};dragId=id;closeMenu();
     var g=row.cloneNode(true);g.className+=' ghost';g.style.width=row.offsetWidth+'px';document.body.appendChild(g);drag.ghost=g;
     row.classList.add('dragging');document.body.classList.add('is-dragging');list.appendChild(line);dragMove(x,y);scrollLoop()}
   function scrollLoop(){if(!drag)return;var r=list.getBoundingClientRect(),e=44,v=0;
@@ -286,37 +367,48 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   function dragMove(x,y){if(!drag)return;drag.x=x;drag.y=y;drag.ghost.style.transform='translate('+(x+10)+'px,'+(y-14)+'px)';compute()}
   function topBlock(n){while(n&&n.parentNode!==list)n=n.parentNode;return n}
   function keyOfBlock(b){return !b?null:b.classList.contains('fold')?'f:'+b.dataset.fid:b.classList.contains('tab')?'r:'+b.dataset.id:null}
-  function nextKey(b){var n=b&&b.nextElementSibling;while(n&&!keyOfBlock(n)){if(n.classList.contains('divider'))return null;n=n.nextElementSibling}return keyOfBlock(n)}
-  function showLine(refEl,after,indent){var lr=list.getBoundingClientRect(),r=refEl.getBoundingClientRect();
-    line.style.top=((after?r.bottom:r.top)-lr.top+list.scrollTop-1)+'px';line.style.left=(indent?30:8)+'px';line.style.display='block'}
+  // next sibling item at the same level (the dragged row itself is skipped); null = end of that level
+  function nextKey(b){var n=b&&b.nextElementSibling;while(n&&(!keyOfBlock(n)||(drag&&(n===drag.row||n===drag.box)))){if(n.classList.contains('divider'))return null;n=n.nextElementSibling}return keyOfBlock(n)}
+  // insertion line indented to the target depth (14 px per level)
+  function showLine(refEl,after,depth){var lr=list.getBoundingClientRect(),r=refEl.getBoundingClientRect();
+    line.style.top=((after?r.bottom:r.top)-lr.top+list.scrollTop-1)+'px';line.style.left=(8+14*Math.max(0,depth||0))+'px';line.style.display='block'}
+  function itemOf(row){return !row?null:row.classList.contains('folder')?row.parentNode:row}
+  function levelOf(it){if(!it||it.parentNode===list)return null;var f=it.parentNode.closest('.fold');return f?f.dataset.fid:null}
+  function tgt(pid,before){return drag.kind==='folder'?{op:'folder-move',id:drag.id,parent:pid||null,before:before}:{op:'move',id:drag.id,folder:pid||'',before:before}}
+  // a folder may land at level pid only if its whole subtree still fits 5 levels deep
+  function canLevel(pid){if(drag.kind!=='folder'||!pid)return true;var df=fById(drag.id),cur=df&&fParent(df);if(cur&&cur.id===pid)return true;var pf=fById(pid);return !!pf&&fDepth(pf)+fHeight(drag.id)<=5}
   function compute(){
     $$('.drop-into',list).forEach(function(x){x.classList.remove('drop-into')});line.style.display='none';drag.target=null;
     var lr=list.getBoundingClientRect();if(drag.x<lr.left-30||drag.x>lr.right+60)return;
     var y=Math.min(Math.max(drag.y,lr.top+2),lr.bottom-2),hit=document.elementFromPoint(Math.min(Math.max(drag.x,lr.left+12),lr.right-12),y);
     if(!hit||!list.contains(hit))return;
-    var row=hit.closest('.row'),blk=topBlock(hit),firstOther=function(){var n=list.firstElementChild;while(n&&!keyOfBlock(n))n=n.nextElementSibling;return n};
+    var row=hit.closest('.row'),blk=topBlock(hit);
     if(blk&&blk.classList.contains('pins')){if(drag.kind==='folder')return;var pt=$$('.tab',blk),pr=row&&row.classList.contains('tab')?row:null;
-      if(!pr){var lp=pt[pt.length-1];drag.target={op:'move',id:drag.id,pinned:true,before:null};if(lp)showLine(lp,true,false);return}
+      if(!pr){var lp=pt[pt.length-1];drag.target={op:'move',id:drag.id,pinned:true,before:null};if(lp)showLine(lp,true,0);return}
       if(pr.dataset.id===drag.id)return;var pf=(y-pr.getBoundingClientRect().top)/pr.getBoundingClientRect().height>.5,pj=pt.indexOf(pr),pn=pf?pt[pj+1]:pr;
-      drag.target={op:'move',id:drag.id,pinned:true,before:pn?pn.dataset.id:null};showLine(pr,pf,false);return}
-    if(!blk||!keyOfBlock(blk)){ // below the items (divider, "New folder", empty space): end of the top level
-      if(hit.closest('.arch'))return;var items=$$(':scope>.fold,:scope>.tab',list);var lastB=items[items.length-1];if(!lastB)return;
-      drag.target=drag.kind==='folder'?{op:'folder-move',id:drag.id,before:null}:{op:'move',id:drag.id,folder:'',before:null};showLine(lastB,true,false);return}
-    var r=(row||blk).getBoundingClientRect(),f=(y-r.top)/r.height;
-    if(drag.kind==='folder'){var k=keyOfBlock(blk);if(k==='f:'+drag.id)return;var after=(y-blk.getBoundingClientRect().top)/blk.getBoundingClientRect().height>.5||(row&&row.classList.contains('tab')&&blk.classList.contains('fold'));
-      drag.target={op:'folder-move',id:drag.id,before:after?nextKey(blk):k};showLine(blk,after,false);return}
-    if(row&&row.dataset.id===drag.id)return;
-    if(blk.classList.contains('fold')){var fid=blk.dataset.fid,open=!blk.classList.contains('closed');
-      if(row&&row.classList.contains('folder')){
-        if(f<.28){drag.target={op:'move',id:drag.id,folder:'',before:'f:'+fid};showLine(blk,false,false);return}
-        if(f>.72&&!open){drag.target={op:'move',id:drag.id,folder:'',before:nextKey(blk)};showLine(blk,true,false);return}
-        if(f>.72&&open){var first=$('.kids .tab',blk);drag.target={op:'move',id:drag.id,folder:fid,before:first?first.dataset.id:null};showLine(row,true,true);return}
-        row.classList.add('drop-into');drag.target={op:'move',id:drag.id,folder:fid,before:null};return}
-      if(row&&row.classList.contains('tab')){var low=f>.5,tabs=$$('.kids .tab',blk),i=tabs.indexOf(row),last=i===tabs.length-1;
-        if(low&&last&&f>.8){drag.target={op:'move',id:drag.id,folder:'',before:nextKey(blk)};showLine(blk,true,false);return} // past the last tab: out of the folder
-        var nb=low?(tabs[i+1]||null):row;drag.target={op:'move',id:drag.id,folder:fid,before:nb?nb.dataset.id:null};showLine(row,low,true);return}
-      blk.querySelector('.folder').classList.add('drop-into');drag.target={op:'move',id:drag.id,folder:fid,before:null};return}
-    var lowT=f>.5;drag.target={op:'move',id:drag.id,folder:'',before:lowT?nextKey(blk):'r:'+blk.dataset.id};showLine(blk,lowT,false)}
+      drag.target={op:'move',id:drag.id,pinned:true,before:pn?pn.dataset.id:null};showLine(pr,pf,0);return}
+    if(hit.closest('.arch'))return;
+    var it=itemOf(row&&list.contains(row)&&(row.classList.contains('tab')||row.classList.contains('folder'))?row:null);
+    if(!it){ // not on a row: empty space inside an open folder = into it; anywhere else below the items = end of the top level
+      var ef=hit.closest('.fold');
+      if(ef){if(drag.box&&drag.box.contains(ef))return;var efid=ef.dataset.fid;if(!canLevel(efid))return;ef.querySelector('.folder').classList.add('drop-into');drag.target=tgt(efid,null);return}
+      var items=$$(':scope>.fold,:scope>.tab',list).filter(function(x){return x!==drag.box&&x!==drag.row}),lastB=items[items.length-1];if(!lastB)return;
+      drag.target=tgt(null,null);showLine(lastB,true,0);return}
+    if(drag.box&&drag.box.contains(it))return; // a folder never drops into itself or its subfolders: no line
+    if(it===drag.row)return;
+    var pid=levelOf(it),dep=+(it.dataset.depth||0),rr=row.getBoundingClientRect(),f=(y-rr.top)/rr.height;
+    if(it.classList.contains('fold')){var fid=it.dataset.fid,open=!it.classList.contains('closed');
+      // drop zones on a folder row: before (top 25%), into (middle), after (bottom 25%)
+      if(f<.25){if(!canLevel(pid))return;drag.target=tgt(pid,'f:'+fid);showLine(row,false,dep);return}
+      if(f>.75){var first=$$(':scope>.kids>div>.fold,:scope>.kids>div>.tab',it).filter(function(x){return x!==drag.box&&x!==drag.row})[0];
+        if(open&&first){if(!canLevel(fid))return;drag.target=tgt(fid,keyOfBlock(first));showLine(row,true,dep+1);return}
+        if(!canLevel(pid))return;drag.target=tgt(pid,nextKey(it));showLine(it,true,dep);return}
+      if(!canLevel(fid))return;row.classList.add('drop-into');drag.target=tgt(fid,null);return}
+    var low=f>.5;
+    if(low&&pid&&f>.8&&!nextKey(it)){ // past the last item of a folder: out of it, right after the folder
+      var pfold=it.parentNode.closest('.fold'),ppid=levelOf(pfold);if(canLevel(ppid)){drag.target=tgt(ppid,nextKey(pfold));showLine(pfold,true,dep-1);return}}
+    if(!canLevel(pid))return;
+    drag.target=tgt(pid,low?nextKey(it):'r:'+it.dataset.id);showLine(it,low,dep)}
   function dragEnd(cancel){if(!drag)return;var d=drag;drag=null;dragId=null;cancelAnimationFrame(d.raf);d.ghost.remove();d.row.classList.remove('dragging');document.body.classList.remove('is-dragging');
     line.remove();$$('.drop-into',list).forEach(function(x){x.classList.remove('drop-into')});lastTap=Date.now();
     if(!cancel&&d.target)post(d.target);else poll()}
@@ -364,18 +456,74 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
       var b=el('button','mi'+(it.danger?' danger':''),it.t);b.onclick=function(ev){ev.stopPropagation();closeMenu();it.f()};m.appendChild(b)});
     document.body.appendChild(m);menuEl=m;var x=Math.min(e.clientX,innerWidth-m.offsetWidth-8),y=Math.min(e.clientY,innerHeight-m.offsetHeight-8);m.style.left=Math.max(8,x)+'px';m.style.top=Math.max(8,y)+'px'}
   function reportMenu(r,e){
-    var moves=[{label:'Move to'}];hub.folders.filter(function(f){return !f.deleted&&f.id!==r.folder}).forEach(function(f){moves.push({t:'  '+f.name+(f.archived?' (archived)':''),f:function(){post({op:'move',id:r.id,folder:f.id})}})});
+    var moves=[{label:'Move to'}];hub.folders.filter(function(f){return !f.deleted&&f.id!==r.folder}).map(function(f){return {f:f,p:fPath(f)}}).sort(function(a,b){return a.p.localeCompare(b.p)}).forEach(function(x){var f=x.f;moves.push({t:'  '+x.p+(fArch(f)?' (archived)':''),f:function(){post({op:'move',id:r.id,folder:f.id})}})});
     if(r.folder)moves.push({t:'  No folder',f:function(){post({op:'move',id:r.id,folder:''})}});
-    moves.push({t:'  New folder…',f:function(){var n=prompt('New folder name');if(n&&n.trim())post({op:'move',id:r.id,folder:n.trim()})}});
+    moves.push({t:'  New folder…',f:function(){var row=$('.tab[data-id="'+r.id+'"]',list);if(row)InlineUI.input(row,{placeholder:'New folder name',ok:'Move'}).then(function(n){if(n)post({op:'move',id:r.id,folder:n})})}}); // no-dialogs
     menu([{t:'Copy comment reference',f:function(){copyRef(r.id)}},{t:'Open in new tab',f:function(){open('r/'+r.id+'/','_blank')}},'-',
       {t:'Rename',f:function(){var lb=$('.tab[data-id="'+r.id+'"] .lbl',list);if(lb)inlineRename('report',r,lb)}},{t:'Change icon',f:function(){var ic=$('.tab[data-id="'+r.id+'"] .ic',list);if(ic)pickIcon('report',r,ic)}},
       {t:r.pinned?'Unpin':'Pin to top',f:function(){post({op:r.pinned?'unpin':'pin',id:r.id})}},'-'].concat(moves,['-',
       {t:r.archived?'Unarchive':'Archive',f:function(){post({op:r.archived?'unarchive':'archive',id:r.id})}},
-      {t:'Delete',danger:true,f:function(){if(confirm('Delete "'+r.title+'"? It is hidden, not erased (restore with hub.mjs restore).'))post({op:'delete',id:r.id})}}]),e)}
-  function folderMenu(f,e){menu([{t:'Rename',f:function(){var lb=$('.fold[data-fid="'+f.id+'"] .folder .lbl',list);if(lb)inlineRename('folder',f,lb)}},{t:'Change icon',f:function(){var ic=$('.fold[data-fid="'+f.id+'"] .folder .ic',list);if(ic)pickIcon('folder',f,ic)}},
+      {t:'Delete',danger:true,f:function(){askDelete($('.tab[data-id="'+r.id+'"]',list),'report',r,r.title)}}]),e)} // no-dialogs
+  function folderMenu(f,e){menu([{t:'New folder',f:function(){newFolder(f)}},'-',{t:'Rename',f:function(){var lb=$('.fold[data-fid="'+f.id+'"] .folder .lbl',list);if(lb)inlineRename('folder',f,lb)}},{t:'Change icon',f:function(){var ic=$('.fold[data-fid="'+f.id+'"] .folder .ic',list);if(ic)pickIcon('folder',f,ic)}},
     {t:f.archived?'Unarchive folder':'Archive folder',f:function(){post({op:f.archived?'folder-unarchive':'folder-archive',id:f.id})}},
-    {t:'Delete folder',danger:true,f:function(){if(confirm('Delete folder "'+f.name+'"? Its reports move to no folder.'))post({op:'folder-delete',id:f.id})}}],e)}
-  function newFolder(){var n=prompt('New folder name');if(n&&n.trim())post({op:'folder-add',name:n.trim()})}
+    {t:'Delete folder',danger:true,f:function(){askDelete($('.fold[data-fid="'+f.id+'"] .folder',list),'folder',f,f.name,'Its reports and subfolders move up one level.')}}],e)} // no-dialogs
+  // New folder (top level, or inside a folder from its menu): created with a free name, then renamed inline
+  function newFolder(parent){var pid=parent?parent.id:null,sib={},had={};
+    if(parent&&fDepth(parent)>=5){toast('Folders nest at most 5 deep');return}
+    hub.folders.forEach(function(x){had[x.id]=1;if(!x.deleted&&((fParent(x)||{}).id||null)===pid)sib[x.name]=1});
+    var name='New folder',i=2;while(sib[name])name='New folder '+(i++);
+    if(parent)ls.set('closed.'+parent.id,false);
+    // a person filter would hide the new (empty) folder's siblings and context: clear it so the new folder is seen
+    if(pplF)setPF('');
+    var op={op:'folder-add',name:name};if(pid)op.parent=pid;
+    post(op).then(function(){var nf=hub.folders.find(function(x){return !had[x.id]});if(!nf)return;var lb=$('.fold[data-fid="'+nf.id+'"]>.folder .lbl',list);if(lb){lb.scrollIntoView({block:'nearest'});inlineRename('folder',nf,lb)}})}
+  // ---------- Contributor avatars: who wrote which report (GET team/footer people; r.person in hub.json) ----------
+  var pplF=ls.get('pplF','')||'',ppl=[];
+  function pf(r){if(!pplF)return true;var p=r.person||{};return String(p.login||'').toLowerCase()===pplF}
+  function inits(n){return String(n||'?').trim().split(/\s+/).slice(0,2).map(function(w){return w[0]}).join('').toUpperCase()}
+  function drawPeople(){var g=$('#peopleGrid');if(!g)return;g.innerHTML='';g.hidden=!ppl.length;if(!ppl.length)return;var grid=el('div','pg');
+    ppl.forEach(function(p){var k=String(p.login||p.name||'').toLowerCase(),b=el('button','pav'+(pplF===k?' on':''));b.type='button';b.dataset.login=k;
+      b.title=p.name+(p.isMe?' (you)':'')+' · '+(p.state||'offline')+(p.agents&&p.agents.live?' · '+p.agents.live+' agent session'+(p.agents.live>1?'s':''):'');
+      b.setAttribute('aria-label','Show reports by '+p.name);b.setAttribute('aria-pressed',String(pplF===k));
+      var fb=function(){b.insertBefore(el('span','in',inits(p.name)),b.firstChild)};
+      if(p.avatar){var im=el('img');im.alt='';im.src=p.avatar;im.onerror=function(){im.remove();fb()};b.appendChild(im)}else fb();
+      if(p.state==='online'||p.state==='idle')b.appendChild(el('span','pdot '+p.state));
+      b.onclick=function(){setPF(pplF===k?'':k)};grid.appendChild(b)});
+    g.appendChild(grid);
+    if(pplF){var who=ppl.find(function(p){return String(p.login||p.name||'').toLowerCase()===pplF})||{name:pplF},chip=el('div','pchip');chip.appendChild(el('span',null,'Showing: '+who.name));
+      var x=el('button','ib');x.innerHTML='<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';x.type='button';x.setAttribute('aria-label','Show everyone’s reports');x.onclick=function(){setPF('')};chip.appendChild(x);g.appendChild(chip)}}
+  function setPF(k){pplF=k;ls.set('pplF',k);drawPeople();draw();if(q.value.trim())runSearch()}
+  function fetchPeople(){return fetch('team/footer').then(function(r){return r.json()}).then(function(f){if(f&&f.people){ppl=f.people;drawPeople()}}).catch(function(){})}
+  fetchPeople();setInterval(function(){if(!document.hidden)fetchPeople()},30000);
+  // ---------- Sign in on phone: a QR for the Pages app (token in the URL fragment; 2 min; one use per phone) ----------
+  var phT=0;
+  function phJ(url,opt){return fetch(url,opt).then(function(r){return r.json().then(function(d){d._status=r.status;return d})})}
+  function phOpen(o){$('#phoneDlg').hidden=!o;clearInterval(phT);if(o)phPaint()}
+  function phPaint(){var b=$('#phoneBody');b.innerHTML='';phJ('team/phone').then(function(s){
+    if(!s.team||!s.pages){b.appendChild(el('p',null,'Phone sign-in needs a team store with the Pages app (Set up team, then hub.mjs team pages on).'));return}
+    if(!s.hasToken){
+      b.appendChild(el('p',null,'Once: make a fine-grained token for the reports repo only ('+(s.repo||'')+'), with Contents: Read and write, then paste it here. It stays on this computer.'));
+      var a=el('a',null,'Open the GitHub token page');a.href=s.tokenUrl;a.target='_blank';a.rel='noopener';b.appendChild(a);
+      var rp=String(s.repo||'owner/repo').split('/');b.appendChild(el('p','pfields','If the page is not filled in, set: Token name: report hub phone · Expiration: 90 days · Resource owner: '+rp[0]+' · Repository access: Only select repositories → '+(rp[1]||'')+' · Permissions → Contents: Read and write'));
+      var inp=el('input');inp.type='password';inp.placeholder='github_pat_…';inp.autocomplete='off';inp.setAttribute('aria-label','Fine-grained token');b.appendChild(inp);
+      var r2=el('div','row2'),sv=el('button','btn','Save token'),gh=el('button','btn','Use my GitHub CLI token instead');sv.type=gh.type='button';r2.appendChild(sv);r2.appendChild(gh);b.appendChild(r2);
+      sv.onclick=function(){phJ('team/phone/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:inp.value})}).then(function(d){inp.value='';if(d.error)toast(d.error);else phPaint()})};
+      gh.onclick=function(){phJ('team/phone/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({useGh:true})}).then(function(d){
+        // no-dialogs: the gh warning is an inline confirm on the button row
+        if(d.needsConfirm)return InlineUI.confirm(r2,{text:d.error+' Use it anyway?',ok:'Use it anyway',danger:true,ms:15000}).then(function(ok){if(ok)return phJ('team/phone/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({useGh:true,confirm:true})}).then(function(x){if(x.error)toast(x.error,{err:true,ms:8000});else phPaint()})});if(d.error)toast(d.error,{err:true,ms:8000})})};
+      return}
+    phJ('team/phone/link',{method:'POST'}).then(function(l){if(l.error){b.appendChild(el('p','warn',l.error));return}
+      var q=el('div','qr');q.innerHTML=l.svg;b.appendChild(q);
+      b.appendChild(el('p',null,'Scan with your phone camera. This code works once, for 2 minutes. The phone keeps your token until you press Sign out there.'));
+      if(s.kind==='gh')b.appendChild(el('p','warn',s.warning));
+      var left=el('p'),end=Date.parse(l.expiresAt);b.appendChild(left);
+      var tick=function(){var s2=Math.max(0,Math.round((end-Date.now())/1000));left.textContent=s2?'Expires in '+Math.floor(s2/60)+':'+String(s2%60).padStart(2,'0'):'Expired.';if(!s2){clearInterval(phT);q.style.opacity='.25'}};tick();phT=setInterval(tick,1000);
+      var r3=el('div','row2'),nw=el('button','btn','New code'),fg=el('button','btn','Forget token');nw.type=fg.type='button';r3.appendChild(nw);r3.appendChild(fg);b.appendChild(r3);
+      nw.onclick=phPaint;fg.onclick=function(){phJ('team/phone/token',{method:'DELETE'}).then(phPaint)}})}).catch(function(){b.appendChild(el('p','warn','Could not reach the hub.'))})}
+  $('#phoneBtn').onclick=function(){phOpen(true)};$('#phoneX').onclick=function(){phOpen(false)};
+  $('#phoneDlg').addEventListener('click',function(e){if(e.target.id==='phoneDlg')phOpen(false)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#phoneDlg').hidden)phOpen(false)});
+  phJ('team/phone').then(function(s){$('#phoneBtn').hidden=!(s.team&&s.pages)}).catch(function(){});
   // ---------- search ----------
   var q=$('#q'),results=$('#results'),qt=0;
   function hl(text,words){var out=document.createDocumentFragment(),low=text.toLowerCase(),i=0;
@@ -383,6 +531,7 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
       if(best<0){out.appendChild(document.createTextNode(text.slice(i)));break}out.appendChild(document.createTextNode(text.slice(i,best)));var m=el('mark',null,text.slice(best,best+len));out.appendChild(m);i=best+len}return out}
   function runSearch(){var v=q.value.trim();if(!v){results.hidden=true;list.hidden=false;return}
     fetch('search?q='+encodeURIComponent(v)).then(function(r){return r.json()}).then(function(rs){var words=v.toLowerCase().split(/\s+/).filter(Boolean);results.innerHTML='';
+      rs=rs.filter(function(x){var r=hub.reports.find(function(y){return y.id===x.id});return !r||pf(r)}); // the avatar filter applies to search too
       if(!rs.length)results.appendChild(el('div','empty','No match.'));
       rs.forEach(function(r){var d=el('div','res'),b=el('b');b.appendChild(hl(r.title+(r.archived?' (archived)':''),words));d.appendChild(b);if(r.snippet){var sp=el('span');sp.appendChild(hl(r.snippet,words));d.appendChild(sp)}d.onclick=function(){go(r.id)};results.appendChild(d)});
       list.hidden=true;results.hidden=false})}
@@ -393,7 +542,7 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   function go(id){if(location.hash.slice(1)!==id)location.hash=id;else route();if(phone())openDrawer(false)}
   function route(){var want=decodeURIComponent(location.hash.slice(1)),rs=hub.reports.filter(live),r=rs.find(function(x){return x.id===want});
     if(want==='needs'){showNeeds();return}
-    if(nyOn){nyOn=false;$('#needs').hidden=true;var nr=$('.row.ny',list);if(nr)nr.classList.remove('on')}
+    if(nyOn){nyOn=false;$('#needs').hidden=true;var nr=$('#inboxSlot .row.ny');if(nr)nr.classList.remove('on')}
     if(!r)r=rs.find(function(x){return !x.archived});
     if(!r){$$('iframe.rf').forEach(function(f){f.hidden=true});$('#blank').hidden=false;$('#copyRef').hidden=true;$('#focusBtn').hidden=true;$('#pdfWrap').hidden=true;$('#title').textContent='Report Hub';return}
     $('#blank').hidden=true;frame.hidden=false;$('#copyRef').hidden=false;$('#focusBtn').hidden=false;$('#pdfWrap').hidden=false;
@@ -421,35 +570,50 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   var NYK={reply:'💬',decision:'?',callout:'!','new-report':'★'},NYL={reply:'Reply',decision:'Decision',callout:'Needs you','new-report':'New report'};
   // every report the page has known (a key in hub.seen; value 0 only means "changed since", not "never opened")
   function seenIds(){return Object.keys(seen||{})}
-  function nyRow(){var t=el('div','row ny'+(nyOn?' on':''));t.title='Needs you (g n)';var ic=el('span','ic','!');t.appendChild(ic);t.appendChild(el('span','lbl','Needs you'));
+  // ---------- Inbox filters (team): For me / Everyone, type, person, report, folder -> GET needs-you query ----------
+  var nyF=Object.assign({scope:'me',type:'',person:'',report:'',folder:''},ls.get('nyF',{}));NYK.mention='@';NYL.mention='Mention';
+  function nyQs(){var q='';['scope','type','person','report','folder'].forEach(function(k){if(nyF[k]&&!(k==='scope'&&nyF[k]==='me'))q+='&'+k+'='+encodeURIComponent(nyF[k])});return q}
+  function nySet(k,v){nyF[k]=v;ls.set('nyF',nyF);fetchNeeds()}
+  function nyBar(box){var f=ny.facets||{},bar=el('div','nyf'),seg=el('div','seg');bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Inbox filters');
+    [['me','For me'],['all','Everyone']].forEach(function(o){var b=el('button','btn'+(nyF.scope===o[0]?' on':''),o[1]);b.type='button';b.dataset.scope=o[0];b.setAttribute('aria-pressed',String(nyF.scope===o[0]));b.onclick=function(){nySet('scope',o[0])};seg.appendChild(b)});bar.appendChild(seg);
+    [['','All',ny.total],['mention','Mentions'],['reply','Replies'],['decision','Decisions'],['new-report','New reports'],['callout','Callouts']].forEach(function(t){var n=t[0]?(f.types||{})[t[0]]||0:t[2];if(t[0]&&!n&&nyF.type!==t[0])return;
+      var b=el('button','chip'+(nyF.type===t[0]?' on':''),t[1]+(n!=null?' '+n:''));b.type='button';b.dataset.type=t[0]||'all';b.setAttribute('aria-pressed',String(nyF.type===t[0]));b.onclick=function(){nySet('type',t[0])};bar.appendChild(b)});
+    function sel(k,label,opts){if(!opts.length&&!nyF[k])return;var s=el('select');s.dataset.f=k;s.setAttribute('aria-label',label);s.appendChild(new Option(label,''));if(nyF[k]&&!opts.some(function(o){return o[0]===nyF[k]}))opts.push([nyF[k],nyF[k]]);
+      opts.forEach(function(o){var op=new Option(o[1],o[0]);op.selected=nyF[k]===o[0];s.appendChild(op)});s.onchange=function(){nySet(k,s.value)};bar.appendChild(s)}
+    sel('person','Anyone',(f.people||[]).map(function(p){return [p.login||p.name,p.name+' ('+p.count+')']}));
+    sel('report','Any report',(f.reports||[]).map(function(r){return [r.id,r.title]}));
+    sel('folder','Any folder',(f.folders||[]).map(function(x){return [x.id,x.name]}));
+    box.appendChild(bar)}
+  function nyRow(){var t=el('div','row ny'+(nyOn?' on':''));t.title='Inbox: what waits on you (g n)';var ic=el('span','ic inbox-ic');ic.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9.5 3.6 3.6A1 1 0 0 1 4.6 2.8h6.8a1 1 0 0 1 1 .8L14 9.5V12a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/><path d="M2 9.5h3.2l.9 1.6h3.8l.9-1.6H14"/><path d="M8 4.6v3.6M6.5 6.8 8 8.3l1.5-1.5"/></svg>';t.appendChild(ic);t.appendChild(el('span','lbl','Inbox'));
     t.appendChild(el('span','cnt'+(ny.count?'':' zero'),String(ny.count)));t.onclick=function(){go('needs')};return t}
-  function paintCount(){var c=$('.row.ny .cnt',list);if(c){c.textContent=String(ny.count);c.classList.toggle('zero',!ny.count)}}
-  function fetchNeeds(){return fetch('needs-you?seen='+encodeURIComponent(seenIds().join(','))).then(function(r){return r.json()}).then(applyNeeds).catch(function(){})}
+  function paintCount(){var n=ny.forMeCount!=null?ny.forMeCount:ny.count,c=$('#inboxSlot .row.ny .cnt');if(c){c.textContent=String(n);c.classList.toggle('zero',!n)}}
+  function fetchNeeds(){return fetch('needs-you?seen='+encodeURIComponent(seenIds().join(','))+nyQs()).then(function(r){return r.json()}).then(applyNeeds).catch(function(){})}
   function applyNeeds(d){if(!d||!d.items)return;var key=function(i){return i.kind+':'+i.report+':'+i.target.id};
     var had={};ny.items.forEach(function(i){had[key(i)]=1});
     var fresh=d.items.filter(function(i){return i.kind==='reply'&&!had[key(i)]});
     if(nyLoaded&&d.count>ny.count&&fresh.length)toast('Claude replied on '+fresh[0].title);
     nyLoaded=true;ny=d;paintCount();if(nyOn)paintNeeds()}
-  function nyPost(op){return fetch('needs-you',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({seen:seenIds()},op))}).then(function(r){return r.json()}).then(function(d){if(d.error)throw new Error(d.error);applyNeeds(d)})}
+  function nyPost(op){return fetch('needs-you',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({seen:seenIds(),filter:{scope:nyF.scope,types:nyF.type?[nyF.type]:[],person:nyF.person||null,report:nyF.report||null,folder:nyF.folder||null}},op))}).then(function(r){return r.json()}).then(function(d){if(d.error)throw new Error(d.error);applyNeeds(d)})}
   function markOpened(r){if(r.opened||sentOpened[r.id])return;sentOpened[r.id]=1;nyPost({op:'opened',id:r.id}).catch(function(){})}
   function ago(at){var s=Math.max(0,(Date.now()-Date.parse(at))/1000);return s<60?'now':s<3600?Math.round(s/60)+' min':s<86400?Math.round(s/3600)+' h':Math.round(s/86400)+' d'}
   function showNeeds(){nyOn=true;current=null;$$('iframe.rf').forEach(function(f){f.hidden=true});$('#blank').hidden=true;$('#needs').hidden=false;
     ['#copyRef','#focusBtn','#pdfWrap','#owner','#sendBtn','#hubOutline'].forEach(function(s){var x=$(s);if(x)x.hidden=true});
-    $('#title').textContent='Needs you';document.title='Needs you · Report Hub';
-    $$('.tab').forEach(function(t){t.classList.remove('on')});var nr=$('.row.ny',list);if(nr)nr.classList.add('on');paintNeeds();fetchNeeds()}
-  function openItem(i){if(i.kind==='reply')nyPost({op:'read',id:i.report,threadId:i.target.id}).catch(function(){});
-    go(i.report);if(i.kind!=='reply')return;
+    $('#title').textContent='Inbox';document.title='Inbox · Report Hub';
+    $$('.tab').forEach(function(t){t.classList.remove('on')});var nr=$('#inboxSlot .row.ny');if(nr)nr.classList.add('on');paintNeeds();fetchNeeds()}
+  function openItem(i){var th=i.kind==='reply'||i.kind==='mention';if(th)nyPost({op:'read',id:i.report,threadId:i.target.id}).catch(function(){});
+    go(i.report);if(!th)return;
     var f=frames[i.report],tries=0,hit=function(){var w;try{w=f.contentWindow}catch(e){}if(w&&w.__focusThread){w.__focusThread(i.target.id);return}if(++tries<40)setTimeout(hit,150)};if(f)hit()}
   function act(b,p){b.disabled=true;p.then(fetchNeeds).catch(function(e){b.disabled=false;toast('Failed: '+e.message)})}
   function jpost(url,op){return fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(op)}).then(function(r){return r.json()}).then(function(d){if(d.error)throw new Error(d.error);return d})}
   function paintNeeds(){var box=$('#needs');
     $$('textarea',box).forEach(function(t){if(!t.parentNode.hidden)nyDraft[t.dataset.k]=t.value});var focusK=document.activeElement&&box.contains(document.activeElement)&&document.activeElement.dataset.k;
     box.innerHTML='';
-    if(!ny.items.length){box.appendChild(el('div','nye','Nothing needs you right now.'));return}
-    box.appendChild(el('div','nyh',ny.count+(ny.count===1?' item waits':' items wait')+' on you · newest first'));
+    nyBar(box);
+    if(!ny.items.length){box.appendChild(el('div','nye',nyQs()?'Nothing matches these filters.':'Your inbox is empty.'));return}
+    box.appendChild(el('div','nyh',ny.count+(ny.count===1?' item':' items')+(nyF.scope==='all'?' for the team':' wait on you')+' · newest first'));
     ny.items.forEach(function(i){var k=i.kind+':'+i.report+':'+i.target.id,row=el('div','nyr k-'+i.kind);row.dataset.kind=i.kind;row.dataset.report=i.report;
       var kk=el('span','k',NYK[i.kind]||'•');kk.title=NYL[i.kind];row.appendChild(kk);
-      var t1=el('div','t1');t1.appendChild(el('span','rt',i.title));t1.appendChild(el('span','meta',(i.owner||'no owner')+' · '+ago(i.at)));row.appendChild(t1);
+      var t1=el('div','t1');t1.appendChild(el('span','rt',i.title));t1.appendChild(el('span','meta',(i.who&&(i.kind==='mention'||(i.kind==='reply'&&i.who.login!=='claude'))?i.who.name+' · ':'')+(i.owner||'no owner')+' · '+ago(i.at)));row.appendChild(t1);
       var tx=el('div','tx',NYL[i.kind]+': '+i.text);tx.title=i.text;row.appendChild(tx);
       var acts=el('div','acts'),open=el('button','btn','Open');open.onclick=function(){openItem(i)};
       if(i.kind==='reply'){var rb=el('button','btn','Reply inline');acts.appendChild(rb);var wrap=el('div');wrap.style.gridColumn='2';wrap.hidden=nyDraft[k]==null;
@@ -468,10 +632,14 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   function status(){return fetch('status').then(function(r){return r.json()}).then(function(d){st=d.reports||{};paintOwner()}).catch(function(){})}
   function paintOwner(){var s=current&&st[current];$('#sendBtn').hidden=!(s&&s.owner);try{frame.contentWindow.__owner&&frame.contentWindow.__owner(s||null)}catch(e){}}
   setInterval(function(){if(!document.hidden)status()},4000);
-  $('#sendBtn').onclick=function(){if(!current)return;var b=this;b.disabled=true;
-    fetch('r/'+current+'/send',{method:'POST'}).then(function(r){return r.json()}).then(function(d){b.disabled=false;if(d.error){toast(d.error);return}
-      var when=d.status==='working'?'it sees them within seconds':d.status==='stopped'?'queued: the session is not running':'delivered when it next runs';
-      toast('Sent to '+d.owner+' · '+when);status()}).catch(function(){b.disabled=false;toast('Not sent (hub down?)')})};
+  // Send to agent: "Sending…" + disabled while it runs (a double click sends once), then a toast that stays 5 s
+  function longToast(t){toast(t);var x=$('#toast');clearTimeout(x._t);x._t=setTimeout(function(){x.classList.remove('on')},5000)}
+  $('#sendBtn').onclick=function(){if(!current||this.dataset.busy)return;var b=this,lbl=b.querySelector('.lbl'),was=lbl?lbl.textContent:'';b.dataset.busy='1';b.disabled=true;if(lbl)lbl.textContent='Sending…';b.setAttribute('aria-busy','true');
+    var done=function(){delete b.dataset.busy;b.disabled=false;if(lbl)lbl.textContent=was;b.removeAttribute('aria-busy')};
+    fetch('r/'+current+'/send',{method:'POST'}).then(function(r){return r.json()}).then(function(d){done();if(d.error){longToast(d.error);return}
+      if(d.empty){longToast('No open comments to send');return}
+      var n=d.count+' open comment'+(d.count===1?'':'s');
+      longToast(d.delivered==='socket'?'Sent '+n+' to '+d.owner:'Couldn\'t reach '+d.owner+'. Queued, it will see them when it runs');status()}).catch(function(){done();longToast('Not sent: the hub did not answer')})};
   // ---------- ⋯ menu: PDF, compact rows, focus ----------
   function fw(){try{return frame.contentWindow}catch(e){return null}}
   window.__hubFocus=function(on){closeMenu();var v=on==null?!document.body.classList.contains('focus'):!!on;document.body.classList.toggle('focus',v);$('#focusBtn').classList.toggle('on',v);$('#focusBtn').setAttribute('aria-pressed',v);$$('iframe.rf').forEach(function(f){try{f.contentWindow.__focus(v)}catch(e){}});toast(v?'Focus mode (press f to leave)':'Focus mode off')};
@@ -482,7 +650,11 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     if(e.key==='g'){gAt=Date.now();return}
     if(e.key==='n'&&Date.now()-gAt<900){gAt=0;e.preventDefault();go('needs');return}
     if(e.key==='f'){e.preventDefault();window.__hubFocus()}else if(e.key==='n'){var w=fw();if(w&&w.__nextNeed){e.preventDefault();w.__nextNeed()}}});
-  function toast(t){var x=$('#toast');x.textContent=t;x.classList.add('on');clearTimeout(x._t);x._t=setTimeout(function(){x.classList.remove('on')},1800)}
+  // no-dialogs: one shared toast (with Undo) for the hub
+  function toast(t,o){if(window.InlineUI)return InlineUI.toast(t,o);var x=$('#toast');x.textContent=t;x.classList.add('on');clearTimeout(x._t);x._t=setTimeout(function(){x.classList.remove('on')},1800)}
+  // no-dialogs: delete with an inline confirm on the row, then an Undo toast
+  function askDelete(host,kind,item,name,note){if(!host)return;InlineUI.confirm(host,{text:'Delete "'+name+'"?'+(note?' '+note:''),ok:'Delete',danger:true}).then(function(ok){if(!ok)return;
+    var wasArch=!!item.archived;post(kind==='folder'?{op:'folder-delete',id:item.id}:{op:'delete',id:item.id}).then(function(done){if(done)toast('Deleted "'+name+'"',{undo:function(){post(kind==='folder'?{op:'folder-restore',id:item.id}:{op:'restore',id:item.id}).then(function(){if(wasArch)post(kind==='folder'?{op:'folder-archive',id:item.id}:{op:'archive',id:item.id})})}})})})}
   function copyRef(id){fetch('r/'+id+'/ref').then(function(r){return r.text()}).then(function(txt){
     var done=function(){toast('Reference copied')};
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,function(){fallback(txt);done()});else{fallback(txt);done()}})}

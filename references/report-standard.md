@@ -119,6 +119,9 @@ Optional front matter `---\ntitle: …\ndate: …\n---` overrides the first `# h
    (prints each open thread with its quote and messages; `--all` includes resolved).
 6. Answer: `comments.mjs reply <file> <threadId> "text"` (author `claude`) and, when done,
    `comments.mjs resolve <file> <threadId>`. The open page picks up replies within about 8 seconds.
+   The reply records which session wrote it and the card shows "Claude · <session name>". The name comes from
+   `--agent-session "<name>"`, else `REPORT_AGENT_SESSION` / `CLAUDE_SESSION_NAME`, else Claude Code's own
+   session file (`~/.claude/sessions/<pid>.json`), else the report's Agent Session (`scripts/reply-session.mjs`).
 7. Fix the report, re-render. Comments stay: each anchor is `{headingId, quote, prefix, suffix}` and is found
    again by its quote and the text around it. A comment whose text was deleted shows as "text not found".
 
@@ -154,6 +157,11 @@ One place for all reports, shared by every agent session and checkout (outside g
 8. Auto-start at login: `node scripts/hub-autostart.mjs install [--repo <checkout>]` (`status`, `uninstall`); macOS only; log in `~/Library/Logs/`.
 9. Each report keeps its own comments. "read my comments" = `hub.mjs list`, then `comments.mjs list` per report.
 
+**@claude and Send to agent** go straight into the owner session through its local socket when it runs, and
+are always logged in the inbox as the fallback (queued for the hook when the owner is stopped). The thread shows
+"Claude is replying…" or the "not running / queued" notice; details in SKILL.md "Owner session, Send to agent and @claude".
+`window.__focusThread(id)` scrolls to a thread's anchor (centred), opens its card, sets the counter and flashes it.
+
 ## 3c. Highlights
 
 Readers mark text or an element detail in one of 5 colours: yellow, green, blue, pink, purple.
@@ -165,8 +173,10 @@ Readers mark text or an element detail in one of 5 colours: yellow, green, blue,
 | Page API | `GET /r/<id>/highlights`; `POST` one op: `add {anchor, color, context?}`, `recolor {id, color}`, `note {id, text}`, `remove {id}`, `restore {id}`. Whole files are refused |
 | Read them | `node scripts/highlights.mjs list <highlights.json> [--color pink] [--all]` (report order, by section) |
 
-- `note` turns a highlight into a comment thread with the same anchor (its `threadId`); later notes reply to that thread.
-  Answer it like any comment (`comments.mjs reply`).
+- A highlight is only a coloured mark. A comment on highlighted text is a normal comment thread (the popover's
+  Comment opens the usual composer on the same anchor); the Highlights view shows only those threads.
+- Legacy: the old `note` op still replays. A stored `note` text that is not yet a thread becomes one, once, the next
+  time the page reads comments or highlights (logged as `migrate-note`).
 - Remove is soft: `highlights.mjs restore <file> <id>` brings it back.
 - The copied reference (`hub.mjs ref`, "Send to agent") lists up to 10 highlights after the comments.
 
@@ -208,7 +218,7 @@ Readers mark text or an element detail in one of 5 colours: yellow, green, blue,
 - [ ] Never lose a comment: one action per request, append-only log, soft delete, purge only by CLI.
 - [ ] Anchors survive re-rendering (quote + context + heading id).
 
-## Needs you (hub list of what waits on the user)
+## Inbox (was "Needs you") (hub list of what waits on the user)
 
 `scripts/needs-you.mjs` builds one list across every live (not archived, not deleted) report, newest first.
 Each item: `{kind, report, title, owner, text (one line), at (ISO), target:{type, id}}`.

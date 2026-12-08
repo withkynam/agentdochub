@@ -13,6 +13,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { hubDir } from './hub-store.mjs';
 import { inboxDir, pending, ack, anyPending, writeSessionMap } from './agent-link.mjs';
+import { isMain } from './is-main.mjs';
 
 // stable path: ~/.report-hub-kit/<version>/... -> ~/.report-hub-kit/current/... so a new ship needs no settings edit
 const selfPath = (p) => p.replace(/(\.report-hub-kit\/)[^/]+\//, '$1current/');
@@ -26,6 +27,11 @@ if (process.argv[2] === 'install') {
   process.exit(0);
 }
 
+// Hook input from inside a subagent carries agent_id + agent_type (captured from claude 2.1.332: a PostToolUse
+// for a subagent's Bash call has both; the main session's own calls have neither). SubagentStop is a subagent too.
+export const isSubagent = (ev) => !!(ev && (ev.agent_id || ev.agent_type || ev.hook_event_name === 'SubagentStop'));
+
+if (!isMain(import.meta.url)) { /* imported by tests */ } else {
 let input = '';
 process.stdin.on('data', (d) => (input += d));
 process.stdin.on('end', () => {
@@ -34,6 +40,7 @@ process.stdin.on('end', () => {
     if (!anyPending(dir)) { try { fs.rmSync(path.join(ib, '.pending'), { force: true }); } catch {} return; }
     const ev = JSON.parse(input || '{}');
     if (ev.stop_hook_active) return; // never loop on Stop
+    if (isSubagent(ev)) return; // an in-process subagent shares the owner's session id: never consume the owner's inbox
     const mapFile = path.join(ib, 'sessions.json');
     let map = {};
     try { map = JSON.parse(fs.readFileSync(mapFile, 'utf8')); } catch {}
@@ -53,3 +60,4 @@ process.stdin.on('end', () => {
     else process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: kind, additionalContext: text } }));
   } catch { /* a hook must never break the session */ }
 });
+}

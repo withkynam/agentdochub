@@ -1,8 +1,9 @@
 // Real-browser check of the hub "Needs you" item and list (not part of `node --test`: needs Playwright).
 //   node scripts/__tests__/needs-you-ui.e2e.mjs [shotDir]
-// Temp store + hub on port 4803 only. Runs 1440 light, 2400 dark, 390 light.
+// Temp store + hub on a free port from the OS. Runs 1440 light, 2400 dark, 390 light.
 import fs from 'node:fs';
 import os from 'node:os';
+import './tmp-clean.mjs'; // removes this run's temp dirs on exit
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -13,7 +14,8 @@ const require = createRequire(import.meta.url);
 let chromium; try { ({ chromium } = require(process.env.PLAYWRIGHT || 'playwright')); } catch { console.error('Playwright not found: set PLAYWRIGHT=<path to the playwright package>'); process.exit(2); }
 const here = path.dirname(fileURLToPath(import.meta.url)), S = path.join(here, '..');
 const SHOTS = process.argv[2] || path.join(os.tmpdir(), 'ny-shots');
-const PORT = 4803, BASE = `http://127.0.0.1:${PORT}/`;
+const { startHub } = await import('./hub-proc.mjs');
+let BASE = ''; // set per hub: a free port from the OS, used only after the hub's own ready line
 fs.mkdirSync(SHOTS, { recursive: true });
 const results = [];
 const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' - ' + extra : ''}`); };
@@ -36,9 +38,9 @@ async function run(label, viewport, scheme) {
   const th = applyToFile(cf, { op: 'add', anchor: { quote: 'inbox hook' }, text: 'How slow?' }).threads[0];
   await sleep(30);
   applyToFile(cf, { op: 'reply', threadId: th.id, text: 'About 11 ms idle, 80 ms cold.', author: 'claude' });
-  const srv = spawn('node', [path.join(S, 'serve-report.mjs'), '--hub', '--port', String(PORT)], { env: st.env, stdio: 'ignore' });
+  const hp = await startHub(S, st.env), srv = hp.srv;
+  BASE = hp.base;
   try {
-    for (let i = 0; i < 50; i++) { try { await fetch(BASE + 'hub.json'); break; } catch { await sleep(100); } }
     const browser = await chromium.launch();
     const page = await browser.newPage({ viewport, colorScheme: scheme });
     const errs = []; page.on('pageerror', (e) => errs.push(e.message));
@@ -52,7 +54,7 @@ async function run(label, viewport, scheme) {
     check(`${label}: count 4`, (await count()) === '4', await count());
     const k0 = await kinds();
     check(`${label}: rows newest first`, k0[0] === 'new-report' && k0[1] === 'reply' && k0.slice(2).sort().join() === 'callout,decision', k0.join(','));
-    check(`${label}: title says Needs you`, (await page.textContent('#title')) === 'Needs you');
+    check(`${label}: title says Inbox`, (await page.textContent('#title')) === 'Inbox');
     const rowTxt = await page.textContent('#needs .nyr[data-kind="reply"]');
     check(`${label}: reply row has title, text, owner, age`, /Inbox audit/.test(rowTxt) && /80 ms cold/.test(rowTxt) && /lane-inbox/.test(rowTxt) && /(now|min)/.test(rowTxt), rowTxt.slice(0, 120));
     await page.screenshot({ path: path.join(SHOTS, `lane4-${label}-list.png`) });
@@ -84,7 +86,7 @@ async function run(label, viewport, scheme) {
     check(`${label}: report iframe visible after leaving the list`, await page.$eval('#needs', (e) => e.hidden) && (await page.$$eval('iframe.rf', (fs) => fs.filter((f) => !f.hidden).length)) === 1);
     // live: an agent reply arrives
     execFileSync('node', [path.join(S, 'comments.mjs'), 'reply', cf, th.id, 'Also: cache the session map.'], { env: st.env });
-    const toast = await page.waitForFunction(() => { const t = document.querySelector('#toast'); return t.classList.contains('on') && /Claude replied on/.test(t.textContent) && t.textContent; }, null, { timeout: 6000 }).then((h) => h.jsonValue()).catch(() => '');
+    const toast = await page.waitForFunction(() => { const t = document.querySelector('#iui-toast.on') || document.querySelector('#toast'); return t && t.classList.contains('on') && /Claude replied on/.test(t.textContent) && t.textContent; }, null, { timeout: 6000 }).then((h) => h.jsonValue()).catch(() => '');
     check(`${label}: live reply -> count +1 and toast`, (await count()) === '1' && /Inbox audit/.test(toast), `${await count()} / ${toast}`);
     if (viewport.width >= 900) await page.click('.row.ny'); else await page.goto(BASE + '#needs');
     await page.waitForSelector('#needs .nyr[data-kind="reply"]');

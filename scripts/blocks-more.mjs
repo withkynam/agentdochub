@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateViz, VIZ_EX } from './blocks-viz.mjs';
+import { itemKey } from './blocks-extra.mjs';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const cleanId = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
@@ -62,11 +63,15 @@ export function applyGlossary(html, entries, startAt) {
 }
 
 // ---------- callouts: > [!needs-you] text ----------
+// Known types get their colour; any other type ([!note], [!info], [!question] ...) is a neutral note box
+// titled with its own name, so a raw "[!note]" never shows in the page.
 const CALLOUTS = { 'needs-you': 'Needs you', warning: 'Warning', done: 'Done', tip: 'Tip' };
 export function applyCallouts(html) {
-  return html.replace(/<blockquote>\s*<p>\[!(needs-you|warning|done|tip)\]\s*([\s\S]*?)<\/blockquote>/gi, (all, kind, body) => {
+  return html.replace(/<blockquote>\s*<p>\[!([a-z][a-z0-9-]{0,30})\]\s*([\s\S]*?)<\/blockquote>/gi, (all, kind, body) => {
     const k = kind.toLowerCase();
-    return `<div class="callout co-${k}"><div class="co-h">${CALLOUTS[k]}</div><p>${body}</div>`;
+    if (CALLOUTS[k]) return `<div class="callout co-${k}"><div class="co-h">${CALLOUTS[k]}</div><p>${body}</div>`;
+    const title = k.replace(/-+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+    return `<div class="callout co-note"><div class="co-h">${title}</div><p>${body}</div>`;
   });
 }
 
@@ -156,9 +161,13 @@ function checklistItems(md, state) {
   const out = [];
   fence(md, 'checklist').forEach((spec, n) => {
     const id = cleanId(spec.id || `list${n + 1}`), items = Array.isArray(spec) ? spec : spec.items || [];
+    const L = (state.lists || {})[id] || {}, hashed = Object.keys(L).some((k) => /^t[0-9a-z]+(-\d+)?$/.test(k)), seen = {};
     items.forEach((it, i) => {
-      const x = typeof it === 'string' ? { text: it } : it, iid = cleanId(x.id || `i${i + 1}`);
-      const s = ((state.lists || {})[id] || {})[iid];
+      const x = typeof it === 'string' ? { text: it } : it;
+      // same keys as the page: text hash (duplicates -2, -3..), old position key only for a never-migrated list
+      let iid = x.id ? cleanId(x.id) : itemKey(x.text);
+      if (!x.id) { seen[iid] = (seen[iid] || 0) + 1; if (seen[iid] > 1) iid += `-${seen[iid]}`; }
+      const s = L[iid] || (!x.id && !hashed ? L[`i${i + 1}`] : undefined);
       out.push({ text: x.text, done: s ? !!s.done : !!x.done });
     });
   });

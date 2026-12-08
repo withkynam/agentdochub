@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,7 +17,8 @@ const store = () => fs.mkdtempSync(path.join(os.tmpdir(), 'agl-'));
 const md = (dir, name, body) => { const f = path.join(dir, name); fs.writeFileSync(f, body); return f; };
 
 test('owner status maps claude agents states honestly', () => {
-  const list = [{ name: 'parent - a', state: 'busy' }, { name: 'child b', state: 'blocked' }, { name: 'c', state: 'idle' }];
+  // real `claude agents --json` row shapes (claude 2.1.332): status decides, state is the last-turn note
+  const list = [{ pid: 1, name: 'parent - a', status: 'busy', state: 'working' }, { pid: 2, name: 'child b', status: 'waiting', state: 'blocked' }, { pid: 3, name: 'c', status: 'idle', state: 'done' }];
   assert.equal(statusOf(list, 'parent - a').status, 'working');
   assert.equal(statusOf(list, 'child b').status, 'waiting for you');
   assert.equal(statusOf(list, 'c').status, 'idle');
@@ -70,11 +72,16 @@ test('inbox hook delivers once: PostToolUse context, Stop block, silent for othe
 test('server: Send to agent and @claude tags queue compact references for the owner', async () => {
   const dir = store();
   const id = addReport(dir, md(dir, 'r.md', '# Plan\n\nAlpha beta gamma.\n'), { author: 'owner-s' });
-  const srv = createHubServer(dir, { live: false }).listen(0);
+  // owner not running -> the tag is queued for the inbox hook, and the thread shows the "not running" marker
+  const srv = createHubServer(dir, { live: false, sessions: async () => ({ list: [] }) }).listen(0);
   await new Promise((r) => srv.once('listening', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
   const post = (p, b) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
-  await post(`/r/${id}/comments`, { op: 'add', author: 'you', text: 'what about this @claude', anchor: { quote: 'Alpha beta gamma.' } });
+  const doc = await post(`/r/${id}/comments`, { op: 'add', author: 'you', text: 'what about this @claude', anchor: { quote: 'Alpha beta gamma.' } });
+  for (let i = 0; i < 50 && !pending(dir, 'owner-s').length; i++) await new Promise((r) => setTimeout(r, 20));
+  const marks = await fetch(`${base}/r/${id}/claude`).then((r) => r.json());
+  assert.equal(marks[doc.threads[0].id].via, 'queued');
+  assert.equal(marks[doc.threads[0].id].status, 'stopped');
   const p1 = pending(dir, 'owner-s');
   assert.equal(p1.length, 1);
   assert.match(p1[0].text, /@claude was tagged/);
@@ -83,6 +90,7 @@ test('server: Send to agent and @claude tags queue compact references for the ow
   const s = await post(`/r/${id}/send`, {});
   assert.equal(s.ok, true);
   assert.equal(s.owner, 'owner-s');
+  assert.equal(s.delivered, 'queued');
   assert.match(pending(dir, 'owner-s')[1].text, /2 open comments/);
   srv.close();
 });
@@ -140,4 +148,22 @@ test('CLI scripts run when started through a symlinked kit folder (~/.report-hub
   let usage = '';
   try { execFileSync('node', [path.join(tmp, 'kit', 'scripts', 'hub.mjs')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { usage = String(e.stderr); }
   assert.match(usage, /usage: hub\.mjs/);
+});
+
+// Real `claude agents --json` row shapes (captured 08-12-26): `status` says whether it runs, `state` only the last turn.
+test('rowState/statusOf: a running session with state "working" is busy, never stopped', async () => {
+  const { rowState, allAgents } = await import('../agent-link.mjs');
+  const live = { name: 'p', pid: 1, sessionId: 's1', status: 'busy', state: 'working', kind: 'background' };
+  assert.equal(rowState(live), 'busy');
+  assert.equal(rowState({ status: 'idle', state: 'blocked' }), 'idle');
+  assert.equal(rowState({ status: 'idle', state: 'done' }), 'idle');
+  assert.equal(rowState({ status: 'waiting', state: 'blocked' }), 'waiting');
+  assert.equal(rowState({ status: null, state: 'blocked' }), 'stopped');
+  // real capture: a row with no status AND no pid is a stopped session whose state is a stale note
+  assert.equal(rowState({ id: 'o3', kind: 'background', sessionId: 'o-3', name: 'old', state: 'blocked' }), 'stopped');
+  assert.equal(rowState({ pid: 7, state: 'blocked' }), 'waiting'); // old CLI without `status` but with a pid
+  assert.equal(statusOf([live], 'p').status, 'working');
+  assert.equal(statusOf([{ name: 'q', status: null, state: 'blocked' }], 'q').status, 'stopped');
+  const rows = allAgents([live], { sessionsDir: '/nonexistent', sockDir: '/nonexistent' });
+  assert.equal(rows.find((r) => r.name === 'p').status, 'busy');
 });

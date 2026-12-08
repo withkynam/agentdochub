@@ -6,8 +6,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { withLock } from './hub-store.mjs';
 import { applyToFile as applyComment } from './comments-store.mjs';
+import { stamp, replay } from './oplog.mjs';
+import { COLORS, apply, newId, live } from './highlights-core.mjs';
+export { COLORS, apply };
 
-export const COLORS = ['yellow', 'green', 'blue', 'pink', 'purple'];
 
 export function highlightsPathFor(reportPath) {
   const base = path.basename(reportPath).replace(/\.(html|md)$/i, '');
@@ -31,74 +33,14 @@ function save(file, doc) {
   fs.renameSync(tmp, file);
 }
 
-const newId = () => crypto.randomBytes(5).toString('hex');
-const now = () => new Date().toISOString();
-function color(c) {
-  const s = String(c || '').toLowerCase();
-  if (!COLORS.includes(s)) throw new Error(`color must be one of ${COLORS.join(', ')}`);
-  return s;
-}
-function cleanAnchor(a = {}) {
-  if (!a.quote || !String(a.quote).trim()) throw new Error('anchor.quote is required');
-  return {
-    headingId: String(a.headingId || ''),
-    quote: String(a.quote).slice(0, 2000),
-    prefix: String(a.prefix || '').slice(0, 200),
-    suffix: String(a.suffix || '').slice(0, 200),
-    ...(a.block ? { block: String(a.block).slice(0, 80) } : {}),
-    ...(a.item ? { item: String(a.item).slice(0, 80) } : {}),
-    ...(a.inner ? { inner: 1 } : {}),
-  };
-}
-function find(doc, id) {
-  const h = doc.highlights.find((x) => x.id === id);
-  if (!h) throw new Error(`no highlight ${id}`);
-  return h;
-}
-function live(doc, id) {
-  const h = find(doc, id);
-  if (h.deleted) throw new Error(`highlight ${id} is removed`);
-  return h;
-}
-
-// Pure part: apply one op to the doc (mutates) and return {doc, id}.
-// ops: add {anchor, color, context?}, recolor {id, color}, remove {id} (soft), restore {id}.
-// `note` needs the comments file, so it lives in applyToFile.
-export function apply(doc, op) {
-  switch (op && op.op) {
-    case 'add': {
-      const h = { id: newId(), anchor: cleanAnchor(op.anchor), color: color(op.color), at: now() };
-      if (op.context) h.context = String(op.context).replace(/\s+/g, ' ').trim().slice(0, 120);
-      doc.highlights.push(h);
-      return { doc, id: h.id };
-    }
-    case 'recolor': {
-      const h = live(doc, op.id);
-      h.color = color(op.color);
-      h.edited = now();
-      return { doc, id: h.id };
-    }
-    case 'remove': {
-      const h = find(doc, op.id);
-      if (!h.deleted) h.deleted = now();
-      return { doc, id: h.id };
-    }
-    case 'restore': {
-      const h = find(doc, op.id);
-      delete h.deleted;
-      return { doc, id: h.id };
-    }
-    default:
-      throw new Error(`unknown op ${op && op.op}`);
-  }
-}
-
 // One op -> highlights.json (+ log line). `note {id, text, author?}` adds a comment thread with the
 // highlight's anchor to the comments file next to it (or replies to the linked thread) and stores threadId.
 // Returns {highlights, id, threadId?}.
 export function applyToFile(file, op) {
   return withLock(file + '.lock', () => {
     const doc = load(file);
+    const st = stamp(path.dirname(file));
+    if (op && op.op === 'add') op = { ...op, hid: newId() };
     let res;
     if (op && op.op === 'note') {
       const h = live(doc, op.id);
@@ -109,13 +51,23 @@ export function applyToFile(file, op) {
         const c = applyComment(cf, { op: 'add', anchor: h.anchor, text: op.text, author: op.author });
         h.threadId = c.threads[c.threads.length - 1].id;
       }
-      h.edited = now();
+      h.edited = st.at;
       res = { doc, id: h.id };
-    } else res = apply(doc, op);
-    fs.appendFileSync(logPathFor(file), JSON.stringify({ at: now(), op, id: res.id }) + '\n');
+    } else res = apply(doc, op, st);
+    const tid = doc.highlights.find((x) => x.id === res.id)?.threadId;
+    fs.appendFileSync(logPathFor(file), JSON.stringify({ ...st, op, id: res.id, ...(op.op === 'note' && tid ? { threadId: tid } : {}) }) + '\n');
     save(file, doc);
     const h = doc.highlights.find((x) => x.id === res.id);
     return { highlights: doc.highlights, id: res.id, ...(h && h.threadId ? { threadId: h.threadId } : {}) };
+  });
+}
+
+// Rebuild highlights.json from highlights.log.jsonl (team sync). Old add lines get their id from `id`.
+export function replayLog(logFile) {
+  return replay(logFile, () => ({ highlights: [] }), (doc, e) => {
+    const op = e.op.op === 'add' && !e.op.hid && e.id ? { ...e.op, hid: e.id } : e.op;
+    apply(doc, op, { at: e.at, by: e.by, threadId: e.threadId });
+    return doc;
   });
 }
 
@@ -124,4 +76,35 @@ export function ordered(highlights, md = '', headingIds = []) {
   const rank = (h) => (!h.anchor.headingId ? -1 : headingIds.includes(h.anchor.headingId) ? headingIds.indexOf(h.anchor.headingId) : 1e6);
   const pos = (h) => { const i = md.indexOf(h.anchor.quote); return i < 0 ? 1e12 : i; };
   return [...highlights].sort((a, b) => rank(a) - rank(b) || pos(a) - pos(b) || String(a.at).localeCompare(String(b.at)));
+}
+
+// One-time, idempotent migration (run on every GET; writes only when something changes):
+// a highlight is only a coloured mark now. A legacy `note` text that is not yet in a comment thread
+// becomes a normal thread with the same anchor (linked by threadId); the note field is then dropped.
+// Threads made by the old `note` op already live in comments.json and stay as normal threads.
+export function migrateNotes(file) {
+  if (!fs.existsSync(file)) return 0;
+  return withLock(file + '.lock', () => {
+    const doc = load(file);
+    const todo = doc.highlights.filter((h) => typeof h.note === 'string');
+    if (!todo.length) return 0;
+    const cf = commentsFileFor(file);
+    let threads = [];
+    try { threads = JSON.parse(fs.readFileSync(cf, 'utf8')).threads || []; } catch {}
+    for (const h of todo) {
+      const text = h.note.trim();
+      const has = (t) => t.status !== 'deleted' && t.messages.some((m) => !m.deleted && m.text === text);
+      const linked = threads.find((t) => t.id === h.threadId && has(t)) || threads.find((t) => t.anchor && t.anchor.quote === h.anchor.quote && has(t));
+      if (linked) h.threadId = linked.id;
+      else if (text) {
+        const c = applyComment(cf, { op: 'add', anchor: h.anchor, text, author: 'you' });
+        threads = c.threads;
+        h.threadId = threads[threads.length - 1].id;
+      }
+      delete h.note;
+      fs.appendFileSync(logPathFor(file), JSON.stringify({ ...stamp(path.dirname(file)), op: { op: 'migrate-note', id: h.id }, id: h.id, threadId: h.threadId || null }) + '\n');
+    }
+    save(file, doc);
+    return todo.length;
+  });
 }

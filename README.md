@@ -44,9 +44,9 @@ Try the demo: `node scripts/hub.mjs add examples/demo-report.md --folder Demo`.
   cell, a KPI label, a checklist item, a decision option, or the words inside a diagram box or a chart label.
   The exact element is highlighted and stays highlighted after re-renders. Hover a chart, diagram or image to
   comment on the whole block. Reply, edit, resolve, reopen, step through with ↑/↓ (j/k).
-- **Your agent answers in the page.** Each report has an owner session; the header shows whether it is
+- **Your agent answers in the page.** Each report has an agent session; the header shows whether it is
   working, waiting for you, idle or stopped. Press **Send to agent**, or type **@claude** in a comment, and the
-  owner session gets a compact reference and replies right there ("Claude replied" toast). One-time setup:
+  agent session gets a compact reference and replies right there ("Claude replied" toast). One-time setup:
   `node scripts/inbox-hook.mjs install` prints the Claude Code hook entries to add.
 - **Decisions you can act on.** Approve the recommendation, pick another option, write your own answer, or
   ignore. `n` jumps to the next decision that still needs you; the header counts them.
@@ -94,6 +94,10 @@ Or put the same keys (`storeDir`, `port`, `timeZone`, `author`) in `report-kit.c
 
 The hub listens on 127.0.0.1 only. Reports, comments and the chart libraries stay on your machine; pages
 make no network calls.
+
+**Sign in on phone** (team stores with the Pages app): the hub shows a QR that hands your phone a fine-grained
+token for the reports repo, inside the link's `#` fragment (never sent to any server; works once, for 2 minutes);
+the phone keeps it until you press Sign out there.
 
 ## Tests
 

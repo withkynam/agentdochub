@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,6 +31,15 @@ test('callouts become coloured boxes', () => {
   assert.match(h, /<div class="callout co-needs-you"><div class="co-h">Needs you<\/div><p>Give the env ids\./);
   assert.match(h, /co-done/);
   assert.match(h, /<blockquote>\s*<p>plain quote/);
+});
+
+test('unknown callout types ([!note], [!info], [!open-question]) render as a neutral note box, never raw', () => {
+  const h = renderBody('> [!note] Read this first.\n\n> [!INFO] Builds take 4 min.\n\n> [!open-question] Who owns it?\n\n> [!tip] Known type.\n').html;
+  assert.doesNotMatch(h, /\[!/);
+  assert.match(h, /<div class="callout co-note"><div class="co-h">Note<\/div><p>Read this first\./);
+  assert.match(h, /<div class="callout co-note"><div class="co-h">Info<\/div><p>Builds take 4 min\./);
+  assert.match(h, /<div class="callout co-note"><div class="co-h">Open question<\/div><p>Who owns it\?/);
+  assert.match(h, /<div class="callout co-tip"><div class="co-h">Tip<\/div>/);
 });
 
 test('glossary: box, later terms get a tooltip, not in code/headings/before the box', () => {
@@ -82,7 +92,7 @@ test('hub: stamp line, follows link, since box, decisions saved + CLI; bad block
   await new Promise((r) => srv.once('listening', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
   try {
-    const r = await (await fetch(`${base}/r/${a}/decisions`, { method: 'POST', body: JSON.stringify({ op: 'decide', id: 'd1', choice: 'later' }) })).json();
+    const r = await (await fetch(`${base}/r/${a}/decisions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'decide', id: 'd1', choice: 'later' }) })).json();
     assert.equal(r.decisions.d1.choice, 'later');
   } finally {
     srv.close();

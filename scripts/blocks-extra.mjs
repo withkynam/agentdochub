@@ -68,13 +68,24 @@ export function renderCompare(spec) {
 // checklist: {id?, title?, items:[{id?, text, done?}]} - state lives in <report>/checklist.json when served
 let clCount = 0;
 export function resetChecklistCount() { clCount = 0; }
+// stable checklist item key from its text: "t" + 32-bit FNV-1a of the trimmed, space-collapsed text, base 36
+export function itemKey(text) {
+  const s = String(text || '').replace(/\s+/g, ' ').trim();
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return 't' + h.toString(36);
+}
 export function renderChecklist(spec) {
   const items = (Array.isArray(spec) ? spec : spec.items || []).map((x) => (typeof x === 'string' ? { text: x } : x));
   if (!items.length) throw new Error('checklist block needs items');
   const id = String(spec.id || `list${++clCount}`).replace(/[^A-Za-z0-9_-]/g, '');
+  // ticks are keyed by a stable hash of the item text (adding or reordering rows keeps each tick on its text);
+  // data-old = the former position key (i1, i2..) so the page can move an old tick over once
+  const seen = {};
   const li = items.map((it, i) => {
-    const iid = String(it.id || `i${i + 1}`).replace(/[^A-Za-z0-9_-]/g, '');
-    return `<li><label><input type="checkbox" data-cl="${id}" data-item="${iid}"${it.done ? ' checked' : ''}${it.done ? ' data-default="1"' : ''}><span>${esc(it.text)}</span></label></li>`;
+    let iid = it.id ? String(it.id).replace(/[^A-Za-z0-9_-]/g, '') : itemKey(it.text);
+    if (!it.id) { seen[iid] = (seen[iid] || 0) + 1; if (seen[iid] > 1) iid += `-${seen[iid]}`; }
+    return `<li><label><input type="checkbox" data-cl="${id}" data-item="${iid}"${it.id ? '' : ` data-old="i${i + 1}"`}${it.done ? ' checked' : ''}${it.done ? ' data-default="1"' : ''}><span>${esc(it.text)}</span></label></li>`;
   });
   const done = items.filter((x) => x.done).length;
   return `<figure class="chart checklist" data-cl="${id}">${spec.title ? `<figcaption>${esc(spec.title)} <span class="mut cl-n">${done} / ${items.length}</span></figcaption>` : ''}<ul>${li.join('')}</ul></figure>`;

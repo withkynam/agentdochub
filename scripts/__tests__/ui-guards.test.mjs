@@ -12,7 +12,8 @@ test('focus mode: one centred column at reading width, beating the outline layou
 test('outline: hover reveal when the sidebar is pinned, pinned column when it auto-hides; hover panel keeps open with a grace delay', () => {
   assert.match(HUB, /var m=ls\.get\('autohide',false\)\?'pin':'hover'/);
   assert.match(REP, /pointerenter/);
-  assert.match(REP, /olT=setTimeout\(function\(\)\{if\(!olIn\)outline\.classList\.remove\('show'\)\},300\)/);
+  assert.match(REP, /function olLeave\(\)\{clearTimeout\(olI\);clearTimeout\(olT\);olT=setTimeout\(function\(\)\{if\(olIn\|\|inOutline\(\)\)/);
+  assert.match(HUB, /function sideClose\(\)/);
   assert.match(REP, /html\.in-hub\.ol-hover nav\.outline\{[^}]*overflow-y:auto!important/);
 });
 test('comments: filter chips replace the checkbox; outline shows words + comment count; quiet divider', () => {
@@ -44,6 +45,17 @@ test('sidebar never shows ✕: tabs archive with a tray icon', () => {
 
 test('comments bar: Comments count jumps to the first card; need-you lives there; ? key help', () => {
   assert.match(REP, /id="cjump"[\s\S]*id="needBtn"[\s\S]*id="cfilter"/);
+  // plain words: "Comments n" and "Decisions n" (no icon-only chip, no "need you")
+  assert.match(REP, /id="cjump" title="Go to the first comment">Comments <b id="cjumpN">0<\/b>/);
+  assert.match(REP, /id="needBtn"[^>]*>Decisions <b>0<\/b><\/button>/);
+  assert.doesNotMatch(REP, /<b>0<\/b> need you/);
+  // bar hotfix: one full-width segmented control, 3 equal segments, always shown (0 decisions too)
+  assert.match(REP, /<span class="seg" id="cseg"[^>]*><button class="mj" id="cjump"[^>]*>Comments <b id="cjumpN">0<\/b><\/button><button class="mj need" id="needBtn" title=/);
+  assert.match(REP, /\.mhead \.seg\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\);flex:1 0 100%/);
+  assert.doesNotMatch(REP, /need\.hidden=!n/);
+  // Highlights rows: Jump/Remove on hover or keyboard focus; always (smaller) on touch
+  assert.match(REP, /#hlview \.hrow:hover \.hjp,#hlview \.hrow:focus-within \.hjp,#hlview \.hrow:focus-within \.hrm\{opacity:1\}/);
+  assert.match(REP, /@media \(hover:none\)\{#hlview \.hrow \.hjp,#hlview \.hrow \.hrm\{opacity:1;min-height:28px/);
   assert.match(REP, /\$\('#cjump'\)\.onclick=function\(\)\{goFirst\(\)\}/);
   assert.match(REP, /function goFirst\(\)\{var o=ordered\(\);if\(!o\.length\)return;navKeep=sheet\(\);focus\(o\[0\],true\)/);
   assert.match(REP, /render\(true\);goFirst\(\)/);

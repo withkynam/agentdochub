@@ -127,7 +127,7 @@ test('server: GET page, GET/POST comments writes <report>.comments.json; CLI lis
   try {
     assert.match(await (await fetch(base + '/')).text(), /hello/);
     assert.deepEqual(await (await fetch(base + '/comments')).json(), { threads: [] });
-    const post = (b) => fetch(base + '/comments', { method: 'POST', body: JSON.stringify(b) });
+    const post = (b) => fetch(base + '/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
     const doc = await (await post({ op: 'add', anchor: { quote: 'hello', headingId: 'x' }, text: 'Why?' })).json();
     assert.equal(doc.threads.length, 1);
     assert.equal((await post({ op: 'bogus' })).status, 400);
@@ -168,7 +168,7 @@ test('server: full lifecycle persists after each step, across fresh loads of the
   const srv = createServer(report).listen(0, '127.0.0.1');
   await new Promise((r) => srv.once('listening', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
-  const post = async (b) => { const r = await fetch(base + '/comments', { method: 'POST', body: JSON.stringify(b) }); assert.equal(r.status, 200, JSON.stringify(await r.clone().json())); return r.json(); };
+  const post = async (b) => { const r = await fetch(base + '/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); assert.equal(r.status, 200, JSON.stringify(await r.clone().json())); return r.json(); };
   const disk = () => load(commentsPathFor(report)).threads;
   try {
     const t = (await post({ op: 'add', anchor: { quote: 'q' }, text: 'one' })).threads[0];
@@ -189,7 +189,7 @@ test('server: full lifecycle persists after each step, across fresh loads of the
     const log = fs.readFileSync(path.join(d, 'r.comments.log.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
     assert.deepEqual(log.map((x) => x.op.op), ['add', 'reply', 'edit', 'resolve', 'reopen', 'delete', 'delete']);
     assert.equal(log[0].created.length, 2); // thread id + first message id
-    assert.equal((await fetch(base + '/comments', { method: 'POST', body: JSON.stringify({ threads: [] }) })).status, 400); // no whole-file replace
+    assert.equal((await fetch(base + '/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ threads: [] }) })).status, 400); // no whole-file replace
     assert.equal(disk().length, 1);
   } finally {
     srv.close();
@@ -213,7 +213,7 @@ test('two tabs with stale state cannot wipe each other; purge only via CLI', asy
   const srv = createServer(report).listen(0, '127.0.0.1');
   await new Promise((r) => srv.once('listening', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
-  const post = (b) => fetch(base + '/comments', { method: 'POST', body: JSON.stringify(b) }).then((r) => r.json());
+  const post = (b) => fetch(base + '/comments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
   try {
     const tabB = await (await fetch(base + '/comments')).json(); // tab B loads: empty
     const a = await post({ op: 'add', anchor: { quote: 'qa' }, text: 'from tab A' });

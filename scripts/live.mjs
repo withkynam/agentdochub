@@ -6,7 +6,10 @@
 //   {type:'design'}              template / renderer changed -> every report re-rendered
 //   {type:'hub-ui'}              the hub page itself changed
 //   {type:'reads', id}           reply read markers changed
-//   {type:'needs-you'}           once per tick when any input of GET /needs-you changed (refetch it)
+//   {type:'claude', id}          pending-claude.json changed (a tagged thread is waiting for / got a Claude reply)
+//   {type:'edits', id}           edits.json changed (an "Edit with the agent" job moved: received, a step, done, failed)
+//   {type:'needs-you'}          once per tick when any input of GET /needs-you changed (refetch it)
+//   {type:'team', ...status}     team sync finished (GET /team/status shape; `replaced` lists report.md last-writer-wins)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +25,7 @@ export function snapshot(dir, extra = {}) {
   for (const r of loadHub(dir).reports) {
     if (r.deleted) continue;
     const d = paths(dir).report(r.id);
-    s.r[r.id] = { html: mt(path.join(d, 'report.html')), md: mt(path.join(d, 'report.md')), comments: mt(path.join(d, 'comments.json')), decisions: mt(path.join(d, 'decisions.json')), checklist: mt(path.join(d, 'checklist.json')), highlights: mt(path.join(d, 'highlights.json')), reads: mt(path.join(d, 'reads.json')) };
+    s.r[r.id] = { html: mt(path.join(d, 'report.html')), md: mt(path.join(d, 'report.md')), comments: mt(path.join(d, 'comments.json')), decisions: mt(path.join(d, 'decisions.json')), checklist: mt(path.join(d, 'checklist.json')), highlights: mt(path.join(d, 'highlights.json')), reads: mt(path.join(d, 'reads.json')), claude: mt(path.join(d, 'pending-claude.json')), edits: mt(path.join(d, 'edits.json')) };
   }
   return Object.assign(s, extra);
 }
@@ -38,12 +41,12 @@ export function diff(a, b) {
     const o = a.r[id];
     if (!o) continue; // a new tab arrives with the hub event
     if (o.html !== n.html) ev.push({ type: 'report', id });
-    for (const k of ['comments', 'decisions', 'checklist', 'highlights', 'reads']) if (o[k] !== undefined && o[k] !== n[k]) ev.push({ type: k, id });
+    for (const k of ['comments', 'decisions', 'checklist', 'highlights', 'reads', 'claude', 'edits']) if (o[k] !== undefined && o[k] !== n[k]) ev.push({ type: k, id });
   }
   return ev;
 }
 
-export function createLive(dir, { render, every = 600 } = {}) {
+export function createLive(dir, { render, every = 600, build = null } = {}) {
   const clients = new Set(), pings = new Set();
   let last = null, timer = null;
   const send = (ev) => { const line = `data: ${JSON.stringify(ev)}\n\n`; for (const c of clients) { try { c.write(line); } catch {} } };
@@ -60,6 +63,8 @@ export function createLive(dir, { render, every = 600 } = {}) {
       for (const id of all) if (!ev.find((e) => e.type === 'report' && e.id === id)) ev.push({ type: 'report', id });
     }
     last = cur;
+    // the hub page forwards 'comments' to the open report, which then re-reads /claude too
+    for (const e of ev.filter((x) => x.type === 'claude')) if (!ev.some((x) => x.type === 'comments' && x.id === e.id)) ev.push({ type: 'comments', id: e.id });
     if (ev.some((e) => ['hub', 'report', 'comments', 'decisions', 'reads'].includes(e.type))) ev.push({ type: 'needs-you' });
     for (const e of ev) send(e);
   }
@@ -67,9 +72,11 @@ export function createLive(dir, { render, every = 600 } = {}) {
     start() { tick(); timer = setInterval(tick, every); timer.unref?.(); return this; },
     stop() { clearInterval(timer); for (const p of pings) clearInterval(p); for (const c of clients) try { c.end(); } catch {} },
     tick,
+    notify(ev) { send(ev); },
     route(req, res) {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
       res.write('retry: 2000\n\n');
+      if (build) res.write(`data: ${JSON.stringify({ type: 'hello', build: typeof build === 'function' ? build() : build })}\n\n`);
       clients.add(res);
       const ping = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 20000);
       ping.unref?.(); pings.add(ping);

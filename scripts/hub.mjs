@@ -2,23 +2,32 @@
 // Report hub CLI (agents). Store: $REPORT_HUB_DIR or ~/agent-reports (see config.mjs)
 //   hub.mjs add <file.md> [--title T] [--folder F] [--after <id>] [--icon 📊] [--author NAME] [--comments <old.comments.json>] [--id ID]
 //   hub.mjs icon <id> <emoji>                set (or clear, with no emoji) the tab icon
-//   hub.mjs update <id> [<file.md>]          re-render (optionally replace the Markdown first)
+//   hub.mjs update <id> [<file.md>] [--job J] re-render (optionally replace the Markdown first; --job marks edit J done)
+//   hub.mjs progress <id> <job> "step" | --fail "why"   live status of an "Edit with the agent" job
 //   hub.mjs list [--json] [--all]
 //   hub.mjs ref <id>                         the "Copy reference" text
 //   hub.mjs open [<id>]                      print the hub URL
-//   hub.mjs move <id> <folder|"">  |  rename <id> <title>  |  pin|unpin|archive|unarchive|delete|restore <id>
-//   hub.mjs folder add <name> | folder rename <id|name> <new> | folder archive <id|name>
+//   hub.mjs move <id> <folder|"A/B"|"">  |  rename <id> <title>  |  pin|unpin|archive|unarchive|delete|restore <id>
+//   hub.mjs folder add <name|"Parent/Child"> | folder move <id|name> <parent|"A/B"|""> | folder rename <id|name> <new> | folder archive <id|name>
 //   hub.mjs purge                            remove deleted items from hub.json (files stay on disk)
+//   hub.mjs team setup [--repo owner/name] [--public] | team init <url> | team join <owner/repo|url> [--dir P]
+//   hub.mjs team sync | team status | team rebuild | team pages on|off   (see team.mjs / oss/TEAM.md)
+//   team setup publishes Pages by default: private repo -> a separate public <repo>-hub repo with only the sign-in
+//   shell (--pages-on-repo: serve it from the private repo, paid plans); public repo -> full site; --no-pages to skip
+//   team pages on [--public|--private] [--on-repo] | off
+//   hub.mjs team pages on [--public|--private] | off
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, localNow } from './config.mjs';
-import { compactRef } from './agent-link.mjs';
-import { hubDir, paths, loadHub, hubOp, purgeHub, newId } from './hub-store.mjs';
+import { compactRef, stablePath } from './agent-link.mjs';
+import { reanchorFile, summaryLines, commentsKit } from './reanchor.mjs';
+import { hubDir, paths, loadHub, hubOp, purgeHub, newId, pathName, homeOf } from './hub-store.mjs';
 import { renderReport, lintReport, renderSince } from './report-lib.mjs';
 import { sinceFromDir } from './blocks-more.mjs';
 import { load as loadComments } from './comments-store.mjs';
 import { load as loadHighlights } from './highlights-store.mjs';
 import { isMain } from './is-main.mjs';
+import { seedBase } from './team.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname).replace(/(\.report-hub-kit\/)[^/]+\//, '$1current/');
 export const PORT = config.port;
@@ -53,6 +62,8 @@ export function renderInto(dir, id) {
   const st = stampFor(dir, id);
   if (st.follows && fs.existsSync(path.join(paths(dir).report(st.follows.id), 'report.md'))) since = renderSince(sinceFromDir(paths(dir).report(st.follows.id), md), st.follows.title);
   fs.writeFileSync(path.join(d, 'report.html'), renderReport(md, { strict: true, stamp: stampFor(dir, id), since, displayTitle: (loadHub(dir).reports.find((r) => r.id === id) || {}).title || '' }));
+  // keep comments on their text after an edit (reworded / moved text is found again; the rest is marked detached)
+  try { return reanchorFile(path.join(d, 'comments.json'), md); } catch (e) { console.warn(`re-anchor ${id}: ${e.message.split('\n')[0]}`); return null; }
 }
 
 export function reference(dir, id) {
@@ -98,12 +109,13 @@ export function addReport(dir, file, o = {}) {
     const oldLog = o.comments.replace(/comments\.json$/, 'comments.log.jsonl');
     if (fs.existsSync(oldLog)) fs.copyFileSync(oldLog, path.join(d, 'comments.log.jsonl'));
   }
+  if (o.comments && fs.existsSync(path.join(dir, '.git'))) seedBase(dir);
   fs.writeFileSync(path.join(d, 'meta.json'), JSON.stringify({
     id, title, folder: o.folder || null, icon: o.icon || null, created: localNow(),
     author: o.author || config.author, source: o.after || null, from: path.resolve(file),
   }, null, 2) + '\n');
   renderInto(dir, id);
-  hubOp({ op: 'add', id, title, folder: o.folder || null, after: o.after || null, icon: o.icon || null, owner: o.owner || o.author || config.author }, dir);
+  hubOp({ op: 'add', id, title, folder: o.folder || null, after: o.after || null, icon: o.icon || null, owner: o['agent-session'] || o.owner || o.author || config.author }, dir);
   return id;
 }
 
@@ -122,21 +134,40 @@ if (isMain(import.meta.url)) {
       case 'update': {
         const [id, file] = o._;
         if (file) fs.writeFileSync(path.join(paths(dir).report(id), 'report.md'), importImages(fs.readFileSync(file, 'utf8'), file, paths(dir).report(id)));
-        renderInto(dir, id);
+        const ra = renderInto(dir, id);
+        // lane 8 (edit with the agent): --job <id> marks that edit done and saves the new version
+        if (typeof o.job === 'string') { const { finish } = await import('./edit-jobs.mjs'); const j = finish(paths(dir).report(id), o.job); console.log(`edit ${j.id} done (version ${j.after})`); }
         console.log(`re-rendered ${id}`);
+        for (const l of summaryLines(ra, path.join(paths(dir).report(id), 'comments.json'), stablePath(commentsKit()))) console.log(l);
         break;
       }
+      // lane 8: live status steps for an edit job, shown in the page ("Reading the report"...); --fail "why" ends it
+      case 'progress': {
+        const [id, job, ...text] = o._;
+        if (!id || !job) die('usage: hub.mjs progress <report id> <job id> "step text" | --fail "why"');
+        const ej = await import('./edit-jobs.mjs'), d = paths(dir).report(id);
+        const j = typeof o.fail === 'string' || o.fail === true ? ej.fail(d, job, typeof o.fail === 'string' ? o.fail : text.join(' ')) : ej.progress(d, job, text.join(' ') || 'Working');
+        console.log(`${j.id}: ${j.state}`);
+        break;
+      }
+      case 'agent-session':
       case 'owner': {
         const [id, ...name] = o._;
-        if (!id) die('usage: hub.mjs owner <id> <session name>   (empty name clears it)');
+        if (!id) die('usage: hub.mjs agent-session <id> <session name>   (alias: owner; empty name clears it)');
         hubOp({ op: 'owner', id, owner: name.join(' ') }, dir);
         console.log(`owner of ${id}: ${name.join(' ') || '(none)'}`);
+        break;
+      }
+      case 'inbox': {
+        // the hub's Inbox (what waits on the user), same as needs-you.mjs list
+        const { execFileSync } = await import('node:child_process');
+        process.stdout.write(execFileSync(process.execPath, [path.join(HERE.replace(/\/current\//, '/current/'), 'needs-you.mjs'), 'list', ...o._], { encoding: 'utf8' }));
         break;
       }
       case 'list': {
         const h = loadHub(dir);
         if (o.json) { console.log(JSON.stringify(h, null, 2)); break; }
-        const fname = (id) => (h.folders.find((f) => f.id === id) || {}).name || '(no folder)';
+        const fname = (id) => (id && pathName(h, homeOf(h, { folder: id }))) || '(no folder)';
         for (const r of h.reports.filter((x) => o.all || (!x.deleted && !x.archived))) {
           const open = loadComments(path.join(paths(dir).report(r.id), 'comments.json')).threads.filter((t) => t.status === 'open').length;
           const hl = loadHighlights(path.join(paths(dir).report(r.id), 'highlights.json')).highlights.filter((h) => !h.deleted).length;
@@ -154,9 +185,43 @@ if (isMain(import.meta.url)) {
         hubOp({ op: cmd, id: o._[0] }, dir); console.log(`${cmd} ${o._[0]}`); break;
       case 'folder': {
         const [sub, a, ...b] = o._;
+        if (sub === 'move') {
+          // destination path is created first (its own op), then the folder moves under it
+          const dest = b.join(' ').split('/').map((x) => x.trim()).filter(Boolean).join('/');
+          let parent = null;
+          if (dest) { hubOp({ op: 'folder-add', name: dest }, dir); const h1 = loadHub(dir); parent = (h1.folders.find((f) => !f.deleted && pathName(h1, f.id) === dest) || {}).id || null; }
+          hubOp({ op: 'folder-move', id: a, parent }, dir); console.log(`folder moved to ${dest || '(top)'}`); break;
+        }
         const op = { add: { op: 'folder-add', name: a }, rename: { op: 'folder-rename', id: a, name: b.join(' ') }, archive: { op: 'folder-archive', id: a }, unarchive: { op: 'folder-unarchive', id: a }, delete: { op: 'folder-delete', id: a } }[sub];
-        if (!op) die('usage: hub.mjs folder add|rename|archive|unarchive|delete ...');
+        if (!op) die('usage: hub.mjs folder add|move|rename|archive|unarchive|delete ...');
         hubOp(op, dir); console.log(`folder ${sub} ok`);
+        break;
+      }
+      case 'team': {
+        const T = await import('./team.mjs');
+        const [sub, arg] = o._;
+        let res;
+        if (sub === 'setup') {
+          res = await T.setup(dir, { repo: o.repo, public: !!o.public, pages: !o['no-pages'], pagesOnRepo: !!o['pages-on-repo'] });
+          console.log(`team store: ${res.dir} -> ${res.repo}${res.error ? `\npush failed: ${res.error}` : ''}\nteammates join with:\n  ${res.join}`);
+          if (res.pages) console.log(`${res.pages.why}\n  ${res.pages.url}${res.pages.shellRepo ? ` (shell repo ${res.pages.shellRepo})` : ''}${res.pages.error ? `; could not switch Pages on: ${res.pages.error}` : ''}`);
+          else console.log('Pages: off (--no-pages). Turn on later: hub.mjs team pages on');
+          break;
+        }
+        if (sub === 'pages') {
+          if (arg === 'on') { const r = await T.enablePages(dir, { mode: o.public ? 'public' : o.private ? 'private' : undefined, shellRepo: o['on-repo'] ? false : undefined }); console.log(`${r.why}\n  ${r.url}`); }
+          else if (arg === 'off') console.log(JSON.stringify(T.disablePages(dir), null, 2));
+          else die('usage: hub.mjs team pages on|off');
+          break;
+        }
+        if (sub === 'init') res = T.init(dir, arg);
+        else if (sub === 'join') res = await T.join(arg, { dir: o.dir });
+        else if (sub === 'sync') res = await T.sync(dir);
+        else if (sub === 'status') res = T.status(dir);
+        else if (sub === 'rebuild') res = await T.rebuild(dir);
+        else die('usage: hub.mjs team setup [--repo owner/name] [--public] | init <url> | join <owner/repo|url> [--dir P] | sync | status | rebuild');
+        console.log(JSON.stringify(res, null, 2));
+        if (sub === 'join' && res.config) console.log(`kit now uses ${res.dir} (storeDir in ${res.config}); restart the hub. Or set ${res.envHint}`);
         break;
       }
       case 'purge': console.log(`purged ${purgeHub(dir)} deleted reports from hub.json (files kept)`); break;

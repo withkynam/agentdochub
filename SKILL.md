@@ -42,10 +42,10 @@ The hub is live: when you add or update a report, or reply to a comment, open pa
 Charts render with Vega-Lite and diagrams with Mermaid (vendored, served by the hub, no network).
 Opened as a plain file, the page falls back to built-in SVG drawings.
 
-## Owner session, "Send to agent" and @claude
+## Agent session, "Send to agent" and @claude
 
-Each report has one **owner session** (default: the author passed to `hub.mjs add --author`, else the session
-name). Change it with `node scripts/hub.mjs owner <id> "<session name>"`. The hub header shows the owner and its
+Each report has one **agent session** (default: the author passed to `hub.mjs add --author`, else the session
+name). Change it with `node scripts/hub.mjs agent-session <id> "<session name>"`. The hub header shows the owner and its
 live state from `claude agents --json`: working, waiting for you, idle, or stopped.
 
 - **Send to agent** (header button) and **@claude** in any comment or reply put a compact reference into the

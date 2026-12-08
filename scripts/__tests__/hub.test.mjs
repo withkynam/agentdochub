@@ -84,15 +84,15 @@ test('CLI add renders, links follow-ups, prints a reference; server: live hub, p
     assert.deepEqual(h.reports.map((r) => r.id), [id1, id2]);
     assert.match(await (await fetch(`${base}/r/${id2}/`)).text(), /Follow up/);
     // comments stay per report
-    const post = (id, b) => fetch(`${base}/r/${id}/comments`, { method: 'POST', body: JSON.stringify(b) }).then((r) => r.json());
+    const post = (id, b) => fetch(`${base}/r/${id}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json());
     await post(id1, { op: 'add', anchor: { quote: 'Short' }, text: 'on one' });
     assert.equal((await (await fetch(`${base}/r/${id2}/comments`)).json()).threads.length, 0);
     assert.equal((await (await fetch(base + '/hub.json')).json()).reports[0].open, 1);
     assert.ok(fs.existsSync(path.join(store, 'reports', id1, 'comments.log.jsonl')));
     // hub ops from the page; purge refused
-    const bad = await fetch(base + '/hub', { method: 'POST', body: JSON.stringify({ op: 'purge' }) });
+    const bad = await fetch(base + '/hub', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'purge' }) });
     assert.equal(bad.status, 400);
-    await fetch(base + '/hub', { method: 'POST', body: JSON.stringify({ op: 'archive', id: id2 }) });
+    await fetch(base + '/hub', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'archive', id: id2 }) });
     assert.equal(loadHub(store).reports[1].archived, true);
     assert.match(await (await fetch(`${base}/r/${id1}/ref`)).text(), new RegExp(`Report: First report \\(id ${id1}\\)`));
   } finally {
@@ -132,7 +132,7 @@ test('hub page: pointer + touch drag, insertion line, Pinned on top, one header 
   assert.match(html, /addEventListener\('touchstart'/);
   assert.match(html, /\.dropline\{/);
   assert.doesNotMatch(html, /ondragstart/);
-  assert.ok(html.indexOf("el('div','pins')") < html.indexOf("(hub.top||[]).forEach"), 'Pinned is drawn before folders');
+  assert.ok(html.indexOf("el('div','pins')") < html.indexOf("renderKeys(list,hub.top"), 'Pinned is drawn before folders');
   assert.match(html, /Copy comment reference/);
   assert.match(html, /id="focusBtn"/);
   assert.match(html, /id="pdfBtn"/);

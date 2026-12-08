@@ -38,7 +38,9 @@ test('needs-you: opened (hub op, logged) and page seen list drop the new-report 
   assert.ok(!kinds(needsYou(store, { seen: [id] })).includes('new-report'));
   hubOp({ op: 'opened', id }, store);
   assert.ok(!kinds(needsYou(store)).includes('new-report'));
-  assert.match(fs.readFileSync(paths(store).log, 'utf8'), /"op":"opened"/);
+  // personal op: logged to the local (never synced) log, not the shared one
+  assert.match(fs.readFileSync(paths(store).localLog, "utf8"), /"op":"opened"/);
+  assert.doesNotMatch(fs.readFileSync(paths(store).log, "utf8"), /"op":"opened"/);
 });
 
 test('needs-you: decision drops off once answered (any action)', () => {
@@ -100,7 +102,7 @@ test('server: GET /needs-you, POST opened/handled/read, bad ops rejected; live e
   const srv = createHubServer(store, { live: false }).listen(0, '127.0.0.1');
   await new Promise((r) => srv.once('listening', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
-  const post = (b) => fetch(base + '/needs-you', { method: 'POST', body: JSON.stringify(b) });
+  const post = (b) => fetch(base + '/needs-you', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
   try {
     assert.equal((await (await fetch(base + '/needs-you')).json()).count, 4);
     assert.equal((await (await fetch(`${base}/needs-you?seen=${id}`)).json()).count, 3);
@@ -125,7 +127,8 @@ test('server: GET /needs-you, POST opened/handled/read, bad ops rejected; live e
 test('hub page: Needs you item, list panel, live refetch, actions, g n key', () => {
   const hub = fs.readFileSync(new URL('../../templates/hub.html', import.meta.url), 'utf8');
   assert.match(hub, /<div id="needs" hidden/);
-  assert.match(hub, /list\.appendChild\(nyRow\(\)\);\n\s*if\(pinned\.length\)/, 'Needs you sits above Pinned');
+  assert.match(hub, /<div id="inboxSlot"><\/div>\n\s*(<div id="peopleGrid"[^>]*><\/div>\n\s*)?<div class="srch">/, 'Inbox sits above the search bar (the contributor avatar grid may sit between)');
+  assert.match(hub, /slot\.appendChild\(nyRow\(\)\)/);
   assert.match(hub, /ev\.type==='needs-you'\)\{fetchNeeds\(\)/);
   assert.match(hub, /fetch\('needs-you\?seen='/);
   assert.match(hub, /Claude replied on /);

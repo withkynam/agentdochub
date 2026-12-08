@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -42,7 +43,7 @@ test('progress, compare, graph blocks render from fenced JSON', () => {
 
 test('checklist: stable ids, saved op-based with a log, bad ops refused', () => {
   const r = renderBody('```checklist\n{"title":"Todo","items":[{"text":"one"},{"id":"two","text":"two","done":true}]}\n```\n\n```checklist\n{"items":["x"]}\n```\n').html;
-  assert.match(r, /data-cl="list1" data-item="i1"/);
+  assert.match(r, /data-cl="list1" data-item="t[0-9a-z]+" data-old="i1"/);
   assert.match(r, /data-item="two" checked/);
   assert.match(r, /data-cl="list2"/);
   assert.match(r, /1 \/ 2/);
@@ -73,7 +74,7 @@ test('hub: images copied into the report, served; checklist route; search across
     const img = await fetch(`${base}/r/${id}/assets/shot.png`);
     assert.equal(img.headers.get('content-type'), 'image/png');
     assert.equal((await fetch(`${base}/r/${id}/assets/../report.md`)).status, 404);
-    const post = await fetch(`${base}/r/${id}/checklist`, { method: 'POST', body: JSON.stringify({ op: 'check', list: 'list1', item: 'i1', done: true }) });
+    const post = await fetch(`${base}/r/${id}/checklist`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'check', list: 'list1', item: 'i1', done: true }) });
     assert.equal((await post.json()).lists.list1.i1.done, true);
     assert.equal((await (await fetch(`${base}/search?q=zebra`)).json())[0].id, id);
   } finally {

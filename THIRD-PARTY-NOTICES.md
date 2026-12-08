@@ -1,6 +1,6 @@
 # Third-party notices
 
-This project ships minified copies of these libraries in `scripts/vendor/`. Each keeps its own license, reproduced below.
+This project ships copies of these libraries in `scripts/vendor/` (minified, except qrcodegen). Each keeps its own license, reproduced below.
 
 | Library | Version | License | Source |
 |---|---|---|---|
@@ -9,6 +9,36 @@ This project ships minified copies of these libraries in `scripts/vendor/`. Each
 | vega | 5.30.0 | BSD-3-Clause | https://github.com/vega/vega |
 | vega-lite | 5.21.0 | BSD-3-Clause | https://github.com/vega/vega-lite |
 | vega-embed | 6.26.0 | BSD-3-Clause | https://github.com/vega/vega-embed |
+| QR Code generator library (qrcodegen) | as bundled in qrcode.react 4.2.0 | MIT | https://www.nayuki.io/page/qr-code-generator-library |
+
+## QR Code generator library (qrcodegen)
+
+`scripts/vendor/qrcodegen.mjs`: the TypeScript QR Code generator by Project Nayuki, taken from the compiled copy
+inside qrcode.react 4.2.0 (`src/third-party/qrcodegen`), with explanatory comments removed. Used only by the desktop
+hub to draw the "Sign in on phone" QR code.
+
+```
+MIT License
+
+Copyright (c) Project Nayuki. (MIT License)
+https://www.nayuki.io/page/qr-code-generator-library
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+- The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+- The Software is provided "as is", without warranty of any kind, express or
+  implied, including but not limited to the warranties of merchantability,
+  fitness for a particular purpose and noninfringement. In no event shall the
+  authors or copyright holders be liable for any claim, damages or other
+  liability, whether in an action of contract, tort or otherwise, arising from,
+  out of or in connection with the Software or the use or other dealings in the
+  Software.
+```
 
 ## marked
 
