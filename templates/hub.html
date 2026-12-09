@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Report Hub</title>
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{color-scheme:light dark;--bg:#fbfaf7;--fg:#1d1d1b;--mut:#5d5b55;--card:#ffffff;--bd:#d9d5ca;--acc:#1f5fbf;--dir:#eef0f4;--side:#f2f0ea;--hov:#e7e4dc;--sel:#ffffff;--shadow:0 1px 2px rgba(0,0,0,.06),0 6px 24px rgba(0,0,0,.10);--sbg:#ebe6f8;--sfg:#2a2340;--smut:#6b6386;--shov:rgba(90,60,180,.08);--ssel:#ffffff;--sdiv:rgba(90,60,180,.16);--facc:#7b5cf0;--facc2:#9a82f7}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#15161a;--fg:#e8e6df;--mut:#a3a199;--card:#1d1f25;--bd:#363944;--acc:#7fb0ff;--dir:#23262e;--side:#1a1b20;--hov:#262830;--sel:#2c2f38;--shadow:0 1px 2px rgba(0,0,0,.4),0 6px 24px rgba(0,0,0,.45);--sbg:#2b2640;--sfg:#eeeaf8;--smut:#a39cbd;--shov:rgba(255,255,255,.07);--ssel:rgba(255,255,255,.14);--sdiv:rgba(255,255,255,.12);--facc:#7c5cff;--facc2:#a48cff}}
@@ -51,10 +52,14 @@ body.autohide #edge{display:block}
 .drop-before{box-shadow:inset 0 2px 0 var(--facc)}
 .drop-into{background:color-mix(in srgb,var(--facc) 25%,transparent)!important}
 .row.dragging{opacity:.4}
-.empty{color:var(--smut);padding:6px 10px;font-size:13px}.kids .empty{font-size:11.5px;font-style:italic;opacity:.6;padding:2px 10px 4px;border:0}
+.empty{color:var(--smut);padding:6px 10px;font-size:13px}
+/* inlineui: while a folder is asked about, its "Drop reports here" hint is hidden (the question sits in its place); the question never takes the row's pointer cursor */
+.iui-line+.kids>div>.empty{display:none}#list .iui-line{flex:none}
+/* /inlineui */.kids .empty{font-size:11.5px;font-style:italic;opacity:.6;padding:2px 10px 4px;border:0}
 .spacer{flex:1;min-height:8px}
 .srch{padding:2px 14px 8px}.srch input{width:100%;font:inherit;font-size:14px;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid transparent;background:var(--shov);color:var(--sfg)}.srch input:focus{outline:none;border-color:var(--facc)}
 #results{flex:1;overflow:auto;padding:0 10px 16px}.res{padding:8px 10px;border-radius:10px;cursor:pointer}.res:hover,.res.on{background:var(--shov)}.res b{display:block;font-size:14px}.res span{display:block;font-size:12px;color:var(--smut);line-height:1.35;margin-top:2px}.res mark{background:color-mix(in srgb,var(--facc) 35%,transparent);color:inherit;border-radius:3px}
+.res .rw{float:right;margin-left:8px;font-style:normal;font-size:10.5px;font-weight:600;line-height:16px;padding:0 6px;border-radius:8px;border:1px solid var(--bd);color:var(--smut);font-variant-numeric:tabular-nums;white-space:nowrap}.res .rw.full{border-color:var(--facc);color:var(--fg)}
 @media (max-width:900px){.srch input{font-size:16px}}
 #main{flex:1;display:flex;flex-direction:column;min-width:0;height:100%}
 #bar{display:flex;align-items:center;gap:8px;height:44px;padding:0 10px;border-bottom:1px solid var(--bd);background:var(--bg);flex:none}
@@ -75,7 +80,7 @@ iframe{flex:1;width:100%;border:0;background:var(--bg)}
 
 .owner{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);padding:0 10px;min-height:28px;border-radius:14px;background:var(--dir);white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
 .owner .on{font-weight:600;color:var(--fg);overflow:hidden;text-overflow:ellipsis}.owner .sdot{width:8px;height:8px;border-radius:50%;background:var(--bd);flex:none}
-.owner.s-working .sdot{background:#2f9e75;box-shadow:0 0 0 3px rgba(47,158,117,.18)}.owner.s-waiting .sdot{background:#d9a640}.owner.s-idle .sdot{background:#8a8f99}.owner.s-stopped .sdot{background:#c0392b}
+.owner.s-working .sdot{background:#2f9e75;box-shadow:0 0 0 3px rgba(47,158,117,.18)}.owner.s-waiting .sdot{background:#d9a640}.owner.s-idle .sdot{background:var(--acc)}.owner.s-stopped .sdot{background:var(--mut)}.owner.s-error .sdot{background:#c0392b}
 .btn.need{border-color:#d9a640;background:color-mix(in srgb,#d9a640 16%,var(--card))}
 body.focus #side,body.focus #edge{display:none!important}
 iframe.rf{flex:1;width:100%;border:0;background:var(--bg)}
@@ -97,6 +102,14 @@ iframe.rf{flex:1;width:100%;border:0;background:var(--bg)}
   #bar .btn .lbl{display:none}
   #copyRef .lbl,#focusBtn .lbl,#sendBtn .lbl{display:none!important}#bar{gap:4px;padding:0 6px}#bar .title{min-width:96px;font-size:14px}#bar .btn{padding:0 8px}.owner .on{display:none}
 }
+/* phone: room for the Search button at the right end. Focus mode hides side columns a phone never shows; the sidebar has the full title */
+@media (max-width:600px){#bar #focusBtn{display:none}#bar #title{min-width:40px}}
+@media (max-width:420px){#bar .vb{padding:0 4px}#bar #title{min-width:30px}} /* room for the Search icon next to the switch */
+/* search: the Search icon button, just left of the switch (same rules as templates/report/search.css) */
+.sbtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:var(--seg-r,10px);background:none;color:var(--mut);cursor:pointer;transition:background .15s,color .15s}
+.sbtn[hidden]{display:none}@media (max-width:420px){#bar .sbtn{width:30px}}.sbtn:hover{color:var(--fg);background:var(--dir)}.sbtn.on{color:var(--facc);border-color:var(--facc);background:color-mix(in srgb,var(--facc) 14%,transparent)}
+.sbtn:focus{outline:none}.sbtn:focus-visible{outline:2px solid var(--facc);outline-offset:1px}.sbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+@media (max-width:375px){#bar .title{display:none}}
 .picker{width:300px;padding:8px}.picker input{width:100%;font:inherit;font-size:13px;min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);margin-bottom:6px}
 .pgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:180px;overflow:auto}.pe{font-size:18px;line-height:1;height:32px;border:none;border-radius:8px;background:none;cursor:pointer}.pe:hover{background:var(--dir)}
 .prow{display:flex;gap:6px;padding:8px 2px;border-top:1px solid var(--bd);margin-top:6px}.pl{width:26px;height:26px;border:none;border-radius:7px;color:#fff;font-weight:700;font-size:12px;cursor:pointer}
@@ -105,8 +118,45 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
 .picker.arr-up::before,.picker.arr-down::after{content:'';position:absolute;left:var(--ax,16px);width:12px;height:12px;background:var(--card);border:1px solid var(--bd);transform:rotate(45deg)}.picker.arr-up::before{top:-7px;border-right:none;border-bottom:none}.picker.arr-down::after{bottom:-7px;border-left:none;border-top:none}
 .pe.sel{background:color-mix(in srgb,var(--facc) 18%,transparent);box-shadow:inset 0 0 0 2px var(--facc)}.pl.sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--facc)}
 .split{display:inline-flex}.split .btn:first-child{border-radius:8px 0 0 8px}.split .caret{border-radius:0 8px 8px 0;border-left:none;padding:0 7px;font-size:11px}
+/* [➤ Send comments to agent | ⧉ | ▾]: the copy icon sits in the middle; with no agent session it is the whole split */
+.split #copyRef{border-radius:0;padding:0 8px}.split #copyRef svg{display:block}.split #sendBtn[hidden]+#copyRef{border-radius:8px 0 0 8px;border-left:1px solid var(--bd)}.split #sendAll[hidden]{display:none}.split #copyRef:last-child,.split #copyRef:has(+#sendAll[hidden]){border-radius:0 8px 8px 0}.split #sendBtn[hidden]+#copyRef:has(+#sendAll[hidden]){border-radius:8px}
+/* [lane sendbtn] [Send comments to agent | ⧉ | ➤]: the button opens the review panel, ⧉ copies, ➤ sends all now */
+#sendBtn{display:inline-flex;align-items:center;gap:6px}#sendBtn[hidden]{display:none}#sendBtn .sico{display:none}#sendBtn[aria-expanded="true"]{background:var(--dir)}.split #sendAll{padding:0 8px}.split #sendAll svg{display:block}#sendAll[aria-busy]{opacity:.55;cursor:default}
+@media (max-width:900px){#sendBtn .sico{display:block}#bar #sendBtn,#bar .split #copyRef{padding:0 6px}}
+/* .col = lined up with the comments column below (alignSend sets the width and the right margin) */
+.split.col{flex:none;box-sizing:border-box}.split.col #sendBtn{flex:1 1 auto;min-width:0;justify-content:center;overflow:hidden}.split.col #sendBtn .lbl{overflow:hidden;text-overflow:ellipsis}
 #focusBtn.on{background:var(--facc);border-color:var(--facc);color:#fff}
 #bar .sp{flex:1 1 auto}
+/* topbar: the Decisions / Highlights pair, same look and the same radius token (--seg-r) as in templates/report/highlights.css */
+:root{--seg-r:10px;--seg-r-in:calc(var(--seg-r) - 2px)}
+.vseg{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:var(--seg-r);background:var(--dir)}
+.vb{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12.5px;font-weight:600;min-height:28px;padding:0 12px;border:none;border-radius:var(--seg-r-in);background:none;color:var(--mut);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.vb b{font-variant-numeric:tabular-nums;font-weight:600;opacity:.8}.vb:hover{color:var(--fg)}.vb.has b{color:var(--facc);opacity:1}
+.vb.on{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.vb:focus{outline:none}.vb:focus-visible{outline:2px solid var(--facc);outline-offset:1px}
+.vb svg{display:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:900px){.vb .lbl{display:none}.vb svg{display:block}.vb{padding:0 6px;min-height:32px;gap:3px}#bar .title{min-width:48px}#bar{gap:2px}#hubOutline{padding:0 6px}}
+/* under 600px the right-side buttons fold into the ⋯ menu (#barMore) instead of shrinking. ⋯ shows whenever one of the
+   folded buttons exists (a report open, or the Phone sign-in on the Inbox). Sync is NOT folded: it is a status (ahead,
+   behind, error) the reader must see; on a phone it is its icon + dot only */
+#barMore{display:none}
+@media (max-width:600px){#bar #focusBtn,#bar #pdfWrap,#bar #phoneBtn{display:none!important}#bar:has(> #focusBtn:not([hidden]),> #phoneBtn:not([hidden])) #barMore{display:inline-flex;min-width:36px;min-height:36px;align-items:center;justify-content:center}#bar #syncBtn{padding:0 8px}}
+/* Send review panel: which comments, extra instructions, the target, Send */
+.sendp{width:min(380px,calc(100vw - 16px));padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.sendp .sph{font-weight:700;font-size:14px}.sendp .spto{display:flex;align-items:baseline;gap:6px;min-width:0;color:var(--mut)}.sendp .spto b{color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sendp .spl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700}
+.sendp .spc,.sendp .sphint{font-size:12px;color:var(--mut)}.sendp .splist{max-height:min(36vh,260px);overflow:auto;border:1px solid var(--bd);border-radius:8px}.sendp .splist:empty{display:none}
+.sendp .spi{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;cursor:pointer;min-height:40px}.sendp .spi+.spi{border-top:1px solid var(--bd)}.sendp .spi:hover{background:var(--dir)}
+.sendp .spi input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--facc)}.sendp .spt{min-width:0;display:flex;flex-direction:column;gap:1px}.sendp .spq{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sendp .spm{overflow-wrap:anywhere}
+.sendp .spl2{font-size:12px;font-weight:600}.sendp textarea{width:100%;font:inherit;font-size:14px;line-height:1.4;min-height:72px;max-height:30vh;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);resize:vertical}.sendp textarea:focus{outline:none;border-color:var(--facc);box-shadow:0 0 0 1px var(--facc)}
+.sendp .sprow{display:flex;align-items:center;justify-content:space-between;gap:10px}.sendp .btn.pri{background:var(--facc);border-color:var(--facc);color:#fff}.sendp .btn.pri:disabled{opacity:.5;cursor:default}
+.sendp .runline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}.sendp .rll{font-size:12px;color:var(--mut)}
+.sendp .runmode{display:flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:8px;background:var(--hov,rgba(127,127,127,.12));max-width:100%}
+.sendp .runmode button{min-height:28px;padding:0 9px;border:0;border-radius:6px;background:none;color:var(--mut);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}.sendp .runmode button[aria-checked="true"]{background:var(--bg);color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.sendp .runmode button:focus-visible{outline:2px solid var(--facc);outline-offset:1px}
+@media (pointer:coarse){.sendp .runmode button{min-height:40px;padding:0 10px}}
+@media (max-width:900px){.sendp textarea{font-size:16px}.sendp .sphint{display:none}.sendp .sprow{justify-content:flex-end}.sendp .btn.pri{min-height:40px;padding:0 16px}#bar #sendAll{padding:0 6px}}
+/* topbar, phone: the bar must fit one row. The title takes the free room, and PDF leaves the bar (as on the report page under 600px) */
+@media (max-width:600px){#bar #pdfWrap{display:none}#bar .title{flex:1 1 0;min-width:56px}#bar .sp{flex:0 0 0}}
 #sideResize{position:absolute;top:0;right:0;bottom:0;width:6px;cursor:col-resize;z-index:25}#sideResize::after{content:'';position:absolute;top:0;bottom:0;right:0;width:2px;border-radius:1px;background:transparent;transition:background .15s}
 #sideResize:hover::after,body.resizing #sideResize::after{background:var(--facc)}body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!important}body.resizing iframe{pointer-events:none}
 @media (max-width:900px){#sideResize{display:none}}
@@ -119,10 +169,12 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
 .row.ny{margin-bottom:6px}.row.ny .ic{background:var(--facc);color:#fff;font-weight:800}.row.ny .cnt.zero{background:transparent;color:var(--smut);font-weight:600}
 #needs{flex:1;overflow:auto;padding:18px 22px 40px}
 #needs .nyh{max-width:860px;margin:0 auto 10px;color:var(--mut);font-size:13px}
+/* inbox-stepper: the shared stepper (ui/stepper.css) on the Inbox header line; the current item gets a ring */
+#needs .nyh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#needs .nyh .stepper{margin-left:auto}#needs .nyr.cur{box-shadow:0 0 0 2px var(--acc)}
 #needs .nye{max-width:860px;margin:40px auto;text-align:center;color:var(--mut)}
 .nyr{max-width:860px;margin:0 auto 8px;display:grid;grid-template-columns:28px 1fr;gap:4px 10px;padding:12px 14px;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
 .nyr .k{grid-row:span 3;width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;background:var(--acc)}
-.nyr.k-decision .k{background:#c79a2b}.nyr.k-callout .k{background:#e2584b}.nyr.k-new-report .k{background:#2f9e75}
+:root{--swatch:#c79a2b}.nyr .k[data-kind]{background:var(--k)}/* authors: --swatch = the "open / decision" yellow (the report page has the same token); the badge of a row by a person, an agent or a decision takes its colour from the registry (ui/authors.js) */.nyr.k-callout .k{background:#e2584b}.nyr.k-new-report .k{background:#2f9e75}
 .nyr .t1{display:flex;gap:8px;align-items:baseline;min-width:0}.nyr .rt{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nyr .meta{margin-left:auto;flex:none;color:var(--mut);font-size:12px;white-space:nowrap}
 .nyr .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .nyr .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.nyr .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -133,15 +185,14 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
 .nyf .seg{display:inline-flex;border:1px solid var(--bd);border-radius:9px;overflow:hidden}.nyf .seg .btn{border:0;border-radius:0}.nyf .seg .btn.on,.nyf .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .nyf .chip{min-height:32px;padding:0 10px;border-radius:16px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font-size:13px;cursor:pointer}
 .nyf select{min-height:32px;max-width:180px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font-size:13px;padding:0 6px}
-.nyr.k-mention .k{background:#7b5cd6}
 @media (max-width:900px){.nyf .chip,.nyf select,.nyf .seg .btn{min-height:40px}.nyf select{max-width:46%}}
 /* Contributor avatars: a wrapping grid under the Inbox row; click = show only that person's reports */
-#peopleGrid{padding:2px 12px 6px;min-width:0}#peopleGrid .pg{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-.pav{position:relative;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--card);color:var(--fg);cursor:pointer;box-shadow:0 0 0 1px var(--bd)}
-.pav img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}.pav .in{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:11px;font-weight:700}
-.pav.on{box-shadow:0 0 0 2px var(--acc)}.pav .pdot{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;border:2px solid var(--bg);background:#2f9e75}.pav .pdot.idle{background:#c79a2b}
+#peopleGrid{padding:2px 12px 6px;min-width:0}/* the avatars themselves (.pg, .pav): the shared ui/people-grid.css */
+/* team-access */#accessBox{margin:6px 10px 2px}#accessBox .alink{background:none;border:0;padding:4px 0;color:var(--acc);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;min-height:32px}
+#accessBody .arow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:4px 0}#accessBody .arow .t{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}#accessBody button.btn{font:inherit;font-size:12px;min-height:32px;padding:3px 10px;border-radius:7px;border:1px solid var(--bd);background:var(--card);color:var(--fg);cursor:pointer}#accessBody .muted{opacity:.75;font-size:12px}
+@media (max-width:900px){#accessBody button.btn,#accessBox .alink{min-height:40px}}
 .pchip{display:inline-flex;align-items:center;gap:2px;margin-top:6px;padding:0 2px 0 10px;border-radius:14px;background:color-mix(in srgb,var(--acc) 14%,transparent);font-size:12px;max-width:100%}.pchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pchip .ib{min-width:28px;min-height:28px}
-@media (max-width:900px){.pav{width:40px;height:40px}.pav .in{font-size:13px}.pchip .ib{min-width:40px;min-height:40px}}
+@media (max-width:900px){.pchip .ib{min-width:40px;min-height:40px}}
 /* Sign in on phone: QR dialog (the token itself is never shown as text) */
 #phoneDlg{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);padding:16px}
 #phoneDlg .pd{width:min(380px,100%);max-height:100%;overflow:auto;background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px 16px}
@@ -149,6 +200,9 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
 #phoneBody p{margin:6px 0;font-size:13px;color:var(--mut)}#phoneBody .qr{width:240px;max-width:100%;margin:6px auto;display:block;border-radius:8px}#phoneBody .warn{color:#c0563a}
 #phoneBody input{width:100%;font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg)}#phoneBody .row2{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 </style>
+<link rel="stylesheet" href="ui/stepper.css"><!-- inbox-stepper: the same stepper as the report page -->
+<link rel="stylesheet" href="ui/people-grid.css"><!-- people grid: the same avatars as the report's author filter (templates/report/people-grid.css) -->
+<link rel="stylesheet" href="ui/motion.css"><!-- motion: shared motion tokens + rules (templates/report/motion.css) -->
 </head>
 <body>
 <div id="edge"></div>
@@ -156,10 +210,12 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
 <div id="phoneDlg" role="dialog" aria-modal="true" aria-labelledby="phoneT" hidden><div class="pd"><div class="pdh"><b id="phoneT">Sign in on phone</b><button class="ib" id="phoneX" type="button" aria-label="Close">×</button></div><div id="phoneBody"></div></div></div>
 <aside id="side" aria-label="Reports">
   <div class="sh"><span class="t">Reports</span>
-        <button class="ib" id="pinBtn" title="Keep sidebar open / auto-hide (Ctrl or ⌘ + \)" aria-label="Toggle sidebar mode">⇤</button>
+        <button class="ib" id="pinBtn" title="Collapse sidebar (Ctrl or ⌘ + \)" aria-label="Collapse sidebar">⇤</button>
   </div>
   <div id="inboxSlot"></div>
   <div id="peopleGrid" aria-label="Contributors" hidden></div>
+  <!-- team-access: who on the project can open the reports repo (changes only on an explicit click) -->
+  <div id="accessBox" hidden><button type="button" class="alink" id="accessBtn">Give the team access</button><div id="accessBody"></div></div>
   <div class="srch"><input id="q" type="search" placeholder="Search reports  (/)" aria-label="Search reports" autocomplete="off"></div>
   <div id="list"></div>
   <div id="results" hidden></div>
@@ -170,13 +226,16 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     <button class="ib" id="showSide" title="Show sidebar (Ctrl or ⌘ + \)" aria-label="Show sidebar" hidden>⇥</button>
     <span class="title" id="title">Report Hub</span>
     <button class="btn" id="focusBtn" hidden title="Focus mode: hide both side columns (f)" aria-pressed="false">⤢ <span class="lbl">Focus</span></button>
-    <span class="split" id="pdfWrap" hidden><button class="btn" id="pdfBtn" title="Save as PDF (Alt-click: with comments)">PDF</button><button class="btn caret" id="pdfMore" title="More PDF options" aria-label="More PDF options"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>
+    <!-- [lane export] Export ▾ opens the export panel (formats + the two remembered toggles); the panel is built by the report page (templates/report/keys.js) -->
+    <span id="pdfWrap" hidden><button class="btn" id="exportBtn" type="button" aria-haspopup="dialog" aria-expanded="false" title="Export this report (PDF)">Export <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" style="margin-left:2px"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>
     <button class="btn" id="syncBtn" hidden title="Sync with your team"><span class="sdot2"></span> <span class="lbl">Sync</span></button>
     <button class="btn" id="phoneBtn" hidden title="Sign in on phone: show a QR code for the phone app">📱 <span class="lbl">Phone</span></button>
     <span class="sp" aria-hidden="true"></span>
-    <button class="btn" id="sendBtn" hidden title="Send every open comment on this report to its agent session">➤ <span class="lbl">Send to agent</span></button>
-    <button class="btn" id="copyRef" hidden title="Copies this report&#39;s path, comments and follow-up command, so you can paste it to any agent">⧉ <span class="lbl">Copy comment reference</span></button>
-    <button class="btn" id="hubOutline" hidden>Outline</button>
+    <!-- topbar: Decisions / Highlights list views of the open report, in the middle of the bar (the report page draws the views) -->
+    <button class="sbtn" id="searchBtn" type="button" hidden aria-pressed="false" aria-label="Search inside this report" title="Search (/)"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg></button>
+    <span class="vseg" id="hubViews" role="group" aria-label="Views" hidden><button class="vb on" id="hubRep" type="button" aria-pressed="true" title="Report: the normal report view (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h6l3 3v9H4zM6 7h5M6 10h5"/></svg><span class="lbl">Report</span></button><button class="vb" id="hubDec" type="button" aria-pressed="false" title="Decisions: list them instead of the report. The number is how many still need you."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6 6-6 6-6-6z"/></svg><span class="lbl">Decisions</span><b>0</b></button><button class="vb" id="hubHl" type="button" aria-pressed="false" title="Highlights: list them instead of the report"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 10l5-7 3 2-5 7H5zM3 14h10"/></svg><span class="lbl">Highlights</span><b>0</b></button></span>
+    <span class="sp" aria-hidden="true"></span>
+    <span class="split" id="sendWrap" hidden><button class="btn" id="sendBtn" type="button" hidden aria-haspopup="dialog" aria-expanded="false" title="Choose comments and add instructions, then send" aria-label="Send comments to agent: choose comments and add instructions"><svg class="sico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.5 3h11v7.5H7.6L4.5 13v-2.5h-2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.3 5.9h5.4M5.3 7.9h3.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span class="lbl">Send comments to agent</span></button><button class="btn caret" id="copyRef" type="button" hidden title="Copy comment reference" aria-label="Copy comment reference"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button><button class="btn caret" id="sendAll" type="button" hidden title="Send all now" aria-label="Send all now"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M14.3 1.7 1.9 6.5l4.8 1.9 1.9 4.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.7 8.4 14.3 1.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></span>    <button class="btn" id="hubOutline" hidden>Outline</button>    <button class="ib" id="barMore" type="button" aria-label="More actions" aria-haspopup="menu" title="More: Focus, Export">⋯</button>
   </div>
   <iframe id="frame" class="rf" title="Report" hidden></iframe>
   <div id="needs" hidden aria-label="Inbox"></div>
@@ -185,6 +244,9 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
 <div id="toast"></div>
 <!-- no-dialogs: shared inline confirm/input/toast (templates/inline-ui.js) -->
 <script src="ui/inline-ui.js"></script>
+<script src="ui/people-grid.js"></script><!-- people grid: shared avatar button (templates/report/people-grid.js) -->
+<script src="ui/motion.js"></script><!-- motion: shared helpers (templates/report/motion.js) -->
+<script src="ui/authors.js"></script><!-- authors: the one "who wrote it" colour registry (templates/report/authors.js) -->
 <script>
 (function(){
   var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
@@ -193,7 +255,11 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   var phone=function(){return matchMedia('(max-width:900px)').matches};
   // ---------- sidebar mode: pinned open or auto-hide ----------
   function olMode(){var m=ls.get('autohide',false)?'pin':'hover';$$('iframe.rf').forEach(function(f){try{f.contentWindow.__olMode&&f.contentWindow.__olMode(m)}catch(e){}})}
-  function applyMode(){setTimeout(olMode,0);var auto=ls.get('autohide',false);document.body.classList.toggle('autohide',auto);$('#pinBtn').textContent=auto?'⇥':'⇤';$('#showSide').hidden=!auto||phone();if(!auto)side.classList.remove('show')}
+  // the sidebar's top-right button: floating out (auto-hide) = a pushpin that docks it; docked = the collapse arrow
+  var PIN_SVG='<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 2h5M6.5 2v4.2L4.2 9.5h7.6L9.5 6.2V2M8 9.5V14"/></svg>';
+  function pinIcon(auto){var b=$('#pinBtn'),key=' (Ctrl or ⌘ + \\)';if(b.dataset.mode===(auto?'pin':'collapse'))return;b.dataset.mode=auto?'pin':'collapse';
+    if(auto)b.innerHTML=PIN_SVG;else b.textContent='⇤';b.title=(auto?'Pin sidebar':'Collapse sidebar')+key;b.setAttribute('aria-label',auto?'Pin sidebar':'Collapse sidebar')}
+  function applyMode(){setTimeout(olMode,0);var auto=ls.get('autohide',false);document.body.classList.toggle('autohide',auto);pinIcon(auto);$('#showSide').hidden=!auto||phone();if(!auto)side.classList.remove('show')}
   function toggleMode(){if(phone()){openDrawer(!side.classList.contains('show'));return}ls.set('autohide',!ls.get('autohide',false));applyMode()}
   $('#pinBtn').onclick=toggleMode;$('#showSide').onclick=function(){side.classList.add('show')};
   // Arc-like reveal: ~120 ms hover intent, ~300 ms grace on leave
@@ -225,7 +291,7 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   function post(op){return fetch('hub',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(op)}).then(function(r){return r.json()}).then(function(d){if(d.error)throw new Error(d.error);set(d);return true}).catch(function(e){toast('Failed: '+e.message,{err:true});return false})}
   // ---------- live: server events (SSE) with the 2 s poll as fallback ----------
   var prevV=null,designPending=false;
-  function set(d){/* no-dialogs: hold a sidebar repaint while an inline question is open there, apply it after */if(window.InlineUI&&InlineUI.isOpen(list)){set._held=d;if(!set._wait){set._wait=1;InlineUI.whenIdle(function(){set._wait=0;var h=set._held;set._held=null;if(h)set(h)})}return}
+  function set(d){/* no-dialogs: hold a sidebar repaint while an inline question is open there, apply it after */if(window.InlineUI&&InlineUI.isOpen(list)){set._held=d;if(!set._wait){set._wait=1;InlineUI.whenIdle(function(){set._wait=0;var h=set._held;set._held=null;if(!h)return;/* inlineui: the held repaint rebuilds the rows; keep focus on the row the question gave it back to */var a=document.activeElement,k=a&&list.contains(a)&&a.classList.contains('row')?(a.dataset.id?'.tab[data-id="'+a.dataset.id+'"]':a.parentNode.dataset.fid?'.fold[data-fid="'+a.parentNode.dataset.fid+'"]>.folder':null):null;set(h);var nr=k&&$(k,list);if(nr&&nr!==document.activeElement){nr.setAttribute('tabindex','-1');nr.focus({preventScroll:true})}})}return}
     var s=JSON.stringify(d);if(s===last)return;last=s;var old=prevV;prevV={};
     d.reports.forEach(function(r){prevV[r.id]=r.v});
     if(old&&seen){d.reports.forEach(function(r){if(r.deleted)return;
@@ -244,26 +310,32 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
       if(ev.type==='hello'){if(window.__BUILD&&ev.build&&ev.build!==window.__BUILD){var go2=function(){if(hasDraft()){setTimeout(go2,3000);return}var w=fwin();try{if(w&&w.__live)w.__live.save()}catch(e){}try{sessionStorage.setItem('hub.toast','Hub updated')}catch(e){}location.reload()};go2()}return}
       if(ev.type==='hub'||ev.type==='report'){poll(true)}
       else if(ev.type==='design'){designPending=true;poll(true)}
-      else if(ev.type==='edits'){if(ev.id===current){var we=fwin();try{we.__live.refresh('edits')}catch(e){}}}
-      else if(ev.type==='comments'||ev.type==='decisions'||ev.type==='checklist'||ev.type==='highlights'){if(ev.id===current){var w=fwin();try{w.__live.refresh(ev.type)}catch(e){}}if(ev.type==='comments')poll(true);if(ev.id!==current&&ev.type==='comments'){seen[ev.id]=0;ls.set('seen',seen);last='';poll(true)}}
+      else if(ev.type==='edits'){if(ev.id===current){var we=fwin();try{we.__live.refresh('edits')}catch(e){}}else markStale(ev.id,'edits')}
+      else if(ev.type==='comments'||ev.type==='decisions'||ev.type==='checklist'||ev.type==='highlights'){if(ev.id===current){var w=fwin();try{w.__live.refresh(ev.type)}catch(e){}}else markStale(ev.id,ev.type);if(ev.type==='comments')poll(true);if(ev.id!==current&&ev.type==='comments'){seen[ev.id]=0;ls.set('seen',seen);last='';poll(true)}}
       else if(ev.type==='hub-ui'){var go=function(){if(hasDraft()){setTimeout(go,3000);return}var w=fwin();try{if(w&&w.__live)w.__live.save()}catch(e){}try{sessionStorage.setItem('hub.toast','Design updated')}catch(e){}location.reload()};go()}};
     es.onerror=function(){/* the 2 s poll keeps working; EventSource retries by itself */}}
   connect();
   // ---------- team sync (git-backed store) ----------
   var team={enabled:false};
-  function paintTeam(t){team=t||team;var b=$('#syncBtn');b.hidden=!team.enabled;if(!team.enabled)return;
+  function paintTeam(t){team=t||team;var b=$('#syncBtn');b.hidden=!team.enabled;var ab=$('#accessBox');if(ab)ab.hidden=!team.enabled; /* team-access */if(!team.enabled)return;
     b.classList.toggle('ahead',team.ahead>0);b.classList.toggle('behind',team.behind>0);b.classList.toggle('err',!!team.error);b.classList.toggle('busy',!!team.syncing);
     b.title=team.error?('Sync problem: '+team.error):('Team sync · '+(team.ahead?team.ahead+' to send · ':'')+(team.behind?team.behind+' to get · ':'')+(team.lastSync?'last '+new Date(team.lastSync).toLocaleTimeString():'not synced yet'))+'\nSyncs every 30 s and after each change'}
   function teamStatus(){return fetch('team/status').then(function(r){return r.json()}).then(function(t){paintTeam(t);drawTeamRow()}).catch(function(){})}
   var seenNotice={};function notices(list){(list||[]).forEach(function(n){if(seenNotice[n.id])return;seenNotice[n.id]=1;toast((n.report||n.file)+': a newer edit replaced '+(n.kept==='theirs'?'your copy (kept in history)':'theirs'))})}
   $('#syncBtn').onclick=function(){var b=this;b.classList.add('busy');fetch('team/sync',{method:'POST'}).then(function(r){return r.json()}).then(function(t){paintTeam(t);notices(t.replaced);toast(t.error?'Sync problem: '+t.error:'Synced');poll(true)}).catch(function(){toast('Sync failed (hub down?)')}).then(function(){b.classList.remove('busy')})};
-  addEventListener('focus',function(){if(team.enabled)fetch('team/sync-now',{method:'POST'}).then(function(r){return r.json()}).then(function(t){paintTeam(t);notices(t.replaced)}).catch(function(){})});
+  // sync when the user comes back: window focus (desktop) or the tab / app becoming visible again (phones, tab
+  // switches; focus is unreliable there). The hub skips it when a sync ran in the last 10 s.
+  function syncNow(){if(team.enabled)fetch('team/sync-now',{method:'POST'}).then(function(r){return r.json()}).then(function(t){paintTeam(t);notices(t.replaced)}).catch(function(){})}
+  addEventListener('focus',syncNow);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)syncNow()});
   if(es)es.addEventListener('message',function(m){try{var ev=JSON.parse(m.data);if(ev.type==='team'){paintTeam(ev);notices(ev.notices);if(ev.footer&&ev.footer.people&&typeof drawPeople==='function'){ppl=ev.footer.people;drawPeople()}}}catch(e){}});
   function drawTeamRow(){var old=$('.teamrow',list);if(old)old.remove();if(team.enabled)return;var r=el('div','teamrow');var a1=el('a',null,'Set up team'),a2=el('a',null,'Join team');r.appendChild(el('span',null,'Team:'));r.appendChild(a1);r.appendChild(a2);
     // no-dialogs: setup = inline confirm on the row; join = inline input; the join command is copied + shown in a toast
-    a1.onclick=function(){InlineUI.confirm(r,{text:'Create a PRIVATE GitHub repo for these reports and start syncing? (needs the gh CLI signed in)',ok:'Create repo',ms:15000}).then(function(ok){if(!ok)return;toast('Setting up…',{ms:30000});fetch('team/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}).then(function(x){return x.json()}).then(function(t){if(t.error){toast('Setup failed: '+t.error,{err:true,ms:8000});return}paintTeam(t);drawTeamRow();
-      try{navigator.clipboard.writeText(t.join||'')}catch(e){}toast('Team ready. Teammates run this once (copied): '+(t.join||''),{ms:15000})}).catch(function(){toast('Setup failed: the hub is not answering. Check it is running, then try again.',{err:true,ms:8000})})})};
-    a2.onclick=function(){InlineUI.input(r,{label:'Team repo',placeholder:'owner/name or URL',ok:'Join'}).then(function(repo){if(!repo)return;fetch('team/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({repo:repo})}).then(function(x){return x.json()}).then(function(t){toast(t.error?'Join failed: '+t.error:'Joined. Restart the hub to switch to the team store.',t.error?{err:true,ms:8000}:{ms:8000})}).catch(function(){toast('Join failed: the hub is not answering. Check it is running, then try again.',{err:true,ms:8000})})})};
+    a1.onclick=function(){InlineUI.confirm(r,{title:'Set up team sync?',detail:'Creates a PRIVATE GitHub repo for these reports and starts syncing. Needs the gh CLI signed in.',ok:'Create repo',ms:15000}).then(function(ok){if(!ok)return;toast('Setting up…',{ms:30000});fetch('team/setup',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}).then(function(x){return x.json()}).then(function(t){if(t.error){toast('Setup failed: '+t.error,{err:true,ms:8000});return}paintTeam(t);drawTeamRow();
+      // the copy is async and may be refused: say "copied" only when it worked
+      var ready=function(c){toast('Team ready. Teammates run this once'+(c?' (copied)':'')+': '+(t.join||''),{ms:15000})};
+      try{navigator.clipboard.writeText(t.join||'').then(function(){ready(true)},function(){ready(false)})}catch(e){ready(false)}}).catch(function(){toast('Setup failed: the hub is not answering. Check it is running, then try again.',{err:true,ms:8000})})})};
+    a2.onclick=function(){InlineUI.input(r,{label:'Team repo',placeholder:'owner/name or URL',ok:'Join'}).then(function(repo){if(!repo)return;fetch('team/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({repo:repo})}).then(function(x){return x.json()}).then(function(t){toast(t.error?'Join failed: '+t.error:!t.restart?'Joined.':t.config?'Joined: the team store is in '+t.dir+'. Restart the hub to switch to it.':'Joined: the team store is in '+t.dir+'. This hub is pinned to its store (REPORT_HUB_DIR): set REPORT_HUB_DIR='+t.dir+' and restart.',t.error?{err:true,ms:8000}:{ms:12000})}).catch(function(){toast('Join failed: the hub is not answering. Check it is running, then try again.',{err:true,ms:8000})})})};
     var add=$('.row.add',list);if(add)add.after(r);else list.appendChild(r)}
   teamStatus();setInterval(function(){if(!document.hidden)teamStatus()},15000);
   try{var tt=sessionStorage.getItem('hub.toast');if(tt){sessionStorage.removeItem('hub.toast');setTimeout(function(){toast(tt)},600)}}catch(e){}
@@ -319,15 +391,24 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     var mb=el('button','ib more','⋯');mb.setAttribute('aria-label','Folder menu');mb.onclick=function(e){e.stopPropagation();folderMenu(f,e)};h.appendChild(mb);
     ic.title='Change icon';ic.addEventListener('click',function(e){e.stopPropagation();pickIcon('folder',f,ic)});
     var flb=h.querySelector('.lbl');if(flb)flb.addEventListener('dblclick',function(e){e.stopPropagation();inlineRename('folder',f,flb)});
-    h.onclick=function(){var c=!box.classList.contains('closed');box.classList.toggle('closed',c);paint();ls.set(key,c)};h.oncontextmenu=function(e){e.preventDefault();folderMenu(f,e)};
+    h.onclick=function(){var c=!box.classList.contains('closed');/* motion: height open/close */mFold(box.querySelector(':scope>.kids'),function(){box.classList.toggle('closed',c);paint()},function(on){box.classList.toggle('m-hold',on)});ls.set(key,c)};h.oncontextmenu=function(e){e.preventDefault();folderMenu(f,e)};
     h.setAttribute('aria-expanded',String(!box.classList.contains('closed')));
     box.dataset.fid=f.id;draggable(h,'folder',f.id);
     var kids=el('div','kids'),inner=el('div');if(!renderKeys(inner,fKids(f.id),depth+1))inner.appendChild(el('div','empty','Drop reports here'));
     kids.appendChild(inner);box.appendChild(h);box.appendChild(kids);return box}
   function section(name,key,fill,defClosed){var closed=ls.get('sec.'+key,!!defClosed),s=el('div','sec'+(closed?' closed':''));s.appendChild(el('span','car','▾'));s.appendChild(el('span',null,name));
     var body=el('div','kids'+(closed?'':''));var inner=el('div');inner.style.paddingLeft='0';inner.style.minHeight='0';inner.style.overflow='hidden';/* no-dialogs fix: a closed section hid nothing (rows showed but took no clicks) */body.appendChild(inner);if(closed)body.style.gridTemplateRows='0fr';
-    s.onclick=function(){var c=!s.classList.contains('closed');s.classList.toggle('closed',c);body.style.gridTemplateRows=c?'0fr':'1fr';ls.set('sec.'+key,c)};fill(inner);list.appendChild(s);list.appendChild(body)}
-  function draw(){
+    s.onclick=function(){var c=!s.classList.contains('closed');/* motion: height open/close */mFold(body,function(){s.classList.toggle('closed',c);body.style.gridTemplateRows=c?'0fr':'1fr'},function(on){body.style.gridTemplateRows=on?'1fr':'0fr'});ls.set('sec.'+key,c)};fill(inner);list.appendChild(s);list.appendChild(body)}
+  // ---------- motion (hub): small helpers on top of ui/motion.js; without it (or with reduced motion) nothing moves ----------
+  var MO=function(){return window.Motion&&!Motion.off()};
+  function mLeaves(skip){return $$('.row,.divider,.empty,.sec,.teamrow',list).filter(function(e){return !skip||!skip.contains(e)})}
+  function mKey(e){return e.classList.contains('tab')?'r:'+e.dataset.id:e.dataset.afid?'a:'+e.dataset.afid:e.parentNode&&e.parentNode.dataset.fid?'f:'+e.parentNode.dataset.fid:''}
+  // a folder or a section opens / closes: the rows below slide, the content is uncovered by a moving clip
+  function mFold(kids,toggle,hold){if(!MO()||!kids){toggle();return}Motion.collapse({outer:kids,inner:kids.firstElementChild,items:function(){return mLeaves(kids)},toggle:toggle,hold:hold})}
+  // the sidebar is rebuilt on every change: rows that moved slide to their new place, new rows slide in
+  function draw(){if(!MO()||drag){draw0();return}Motion.list(list,'.row.tab,.row.folder',mKey,draw0,{enter:'translateX(-10px)'})}
+  // ---------- end motion (hub) ----------
+  function draw0(){
     var sc=list.scrollTop;list.innerHTML='';
     if(!seen){seen={};hub.reports.forEach(function(r){seen[r.id]=1});ls.set('seen',seen)}
     var rs=hub.reports.filter(live),active=rs.filter(function(r){return !isArch(r)&&pf(r)});
@@ -360,11 +441,42 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   function dragStart(kind,id,row,x,y){
     drag={kind:kind,id:id,row:row,box:kind==='folder'?row.parentNode:null,target:null,x:x,y:y,raf:0};dragId=id;closeMenu();
     var g=row.cloneNode(true);g.className+=' ghost';g.style.width=row.offsetWidth+'px';document.body.appendChild(g);drag.ghost=g;
-    row.classList.add('dragging');document.body.classList.add('is-dragging');list.appendChild(line);dragMove(x,y);scrollLoop()}
+    row.classList.add('dragging');document.body.classList.add('is-dragging');list.appendChild(line);mDragStart(x,y);dragMove(x,y);scrollLoop()}
+  // ---------- motion (hub): live reorder. The dragged row lifts and follows the pointer; it leaves a gap in the list, and
+  // the gap moves to where the row would land, so the other rows slide out of the way. Reduced motion: the old insertion line.
+  function mDragStart(x,y){if(!MO())return;var ph=drag.box||drag.row,r=drag.row.getBoundingClientRect();drag.live=1;drag.home={p:ph.parentNode,n:ph.nextSibling};drag.gx=r.left-x;drag.gy=r.top-y;
+    document.body.classList.add('m-live');ph.classList.add('m-gap');
+    Motion.anim(drag.ghost,[{transform:'scale(1)'},{transform:'scale(1.04)'}],{name:'lift',ease:Motion.pop(),fill:'forwards',composite:'add'})}
+  function compute(){if(!drag.live){computeTarget();return}
+    var ph=drag.box||drag.row,lr=list.getBoundingClientRect();
+    // the pointer is on the gap itself: the gap IS the target, keep it
+    if(drag.target&&!ph.classList.contains('m-gone')&&drag.x>=lr.left-30&&drag.x<=lr.right+60){var h=document.elementFromPoint(Math.min(Math.max(drag.x,lr.left+12),lr.right-12),Math.min(Math.max(drag.y,lr.top+2),lr.bottom-2));if(h&&ph.contains(h))return}
+    computeTarget();mGap(drag.target)}
+  function mGap(t){var ph=drag.box||drag.row,host=null,before=null,gone=false;
+    if(!t){host=drag.home.p;before=drag.home.n}
+    else if(t.pinned){host=$('.pins',list);if(!host)return;before=t.before?$('.tab[data-id="'+t.before+'"]',host):null}
+    else{var pid=drag.kind==='folder'?t.parent:t.folder;
+      if(pid&&!t.before&&$('.drop-into',list))gone=true; // onto a folder row: it goes inside, the gap closes
+      else{host=pid?$('.fold[data-fid="'+pid+'"]>.kids>div',list):list;if(!host)return;
+        if(t.before){before=[].filter.call(host.children,function(c){return keyOfBlock(c)===t.before})[0]||null;if(!before)return}
+        else if(host===list)before=$(':scope>.divider',list)}}
+    var isGone=ph.classList.contains('m-gone');
+    if(gone?isGone:(!isGone&&(before===ph||(host===ph.parentNode&&before===ph.nextSibling))))return;
+    Motion.flip(mLeaves(ph),function(){ph.classList.toggle('m-gone',gone);if(!gone&&before!==ph)host.insertBefore(ph,before)},{name:'reorder'})}
+  // the drop: the lifted row flies into the gap (or back home on cancel), then the real row shows
+  function mDrop(d,cancel){var ph=d.box||d.row,fin=function(){d.ghost.remove();d.row.classList.remove('dragging');ph.classList.remove('m-gap')};
+    if(!d.live){fin();return}
+    document.body.classList.remove('m-live');var into=ph.classList.contains('m-gone')&&!cancel&&d.target;
+    if(cancel||!d.target)Motion.flip(mLeaves(ph),function(){ph.classList.remove('m-gone');if(d.home.n!==ph)d.home.p.insertBefore(ph,d.home.n)},{name:'reorder'});
+    var cur=d.ghost.style.transform,r=d.row.getBoundingClientRect(),a;Motion.cancel(d.ghost);
+    if(into)a=Motion.anim(d.ghost,[{opacity:.92,transform:cur+' scale(1.04)'},{opacity:0,transform:cur+' scale(.9)'}],{name:'drop',dur:Motion.fast(),ease:Motion.easeExit(),fill:'forwards'});
+    else a=Motion.anim(d.ghost,[{transform:cur+' scale(1.04)'},{transform:'translate('+r.left+'px,'+r.top+'px)'}],{name:'drop',fill:'forwards'});
+    if(a){a.onfinish=fin;a.oncancel=fin;setTimeout(fin,600)}else fin()}
+  // ---------- end motion (hub) live reorder ----------
   function scrollLoop(){if(!drag)return;var r=list.getBoundingClientRect(),e=44,v=0;
     if(drag.y<r.top+e)v=-Math.ceil((r.top+e-drag.y)/4);else if(drag.y>r.bottom-e)v=Math.ceil((drag.y-(r.bottom-e))/4);
     if(v){list.scrollTop+=v;compute()}drag.raf=requestAnimationFrame(scrollLoop)}
-  function dragMove(x,y){if(!drag)return;drag.x=x;drag.y=y;drag.ghost.style.transform='translate('+(x+10)+'px,'+(y-14)+'px)';compute()}
+  function dragMove(x,y){if(!drag)return;drag.x=x;drag.y=y;drag.ghost.style.transform='translate('+(x+(drag.live?drag.gx:10))+'px,'+(y+(drag.live?drag.gy:-14))+'px)';compute()}
   function topBlock(n){while(n&&n.parentNode!==list)n=n.parentNode;return n}
   function keyOfBlock(b){return !b?null:b.classList.contains('fold')?'f:'+b.dataset.fid:b.classList.contains('tab')?'r:'+b.dataset.id:null}
   // next sibling item at the same level (the dragged row itself is skipped); null = end of that level
@@ -377,7 +489,7 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   function tgt(pid,before){return drag.kind==='folder'?{op:'folder-move',id:drag.id,parent:pid||null,before:before}:{op:'move',id:drag.id,folder:pid||'',before:before}}
   // a folder may land at level pid only if its whole subtree still fits 5 levels deep
   function canLevel(pid){if(drag.kind!=='folder'||!pid)return true;var df=fById(drag.id),cur=df&&fParent(df);if(cur&&cur.id===pid)return true;var pf=fById(pid);return !!pf&&fDepth(pf)+fHeight(drag.id)<=5}
-  function compute(){
+  function computeTarget(){ // motion: compute() (above) wraps this and moves the gap to the target
     $$('.drop-into',list).forEach(function(x){x.classList.remove('drop-into')});line.style.display='none';drag.target=null;
     var lr=list.getBoundingClientRect();if(drag.x<lr.left-30||drag.x>lr.right+60)return;
     var y=Math.min(Math.max(drag.y,lr.top+2),lr.bottom-2),hit=document.elementFromPoint(Math.min(Math.max(drag.x,lr.left+12),lr.right-12),y);
@@ -409,9 +521,9 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
       var pfold=it.parentNode.closest('.fold'),ppid=levelOf(pfold);if(canLevel(ppid)){drag.target=tgt(ppid,nextKey(pfold));showLine(pfold,true,dep-1);return}}
     if(!canLevel(pid))return;
     drag.target=tgt(pid,low?nextKey(it):'r:'+it.dataset.id);showLine(it,low,dep)}
-  function dragEnd(cancel){if(!drag)return;var d=drag;drag=null;dragId=null;cancelAnimationFrame(d.raf);d.ghost.remove();d.row.classList.remove('dragging');document.body.classList.remove('is-dragging');
+  function dragEnd(cancel){if(!drag)return;var d=drag;drag=null;dragId=null;cancelAnimationFrame(d.raf);/* motion: the lifted row flies into place */mDrop(d,cancel);document.body.classList.remove('is-dragging');
     line.remove();$$('.drop-into',list).forEach(function(x){x.classList.remove('drop-into')});lastTap=Date.now();
-    if(!cancel&&d.target)post(d.target);else poll()}
+    if(!cancel&&d.target)post(d.target).then(function(){/* motion: the list was reordered by hand during the drag; make it match the saved order */if(d.live&&!drag)draw()});else poll()}
   function draggable(row,kind,id){
     row.addEventListener('mousedown',function(e){if(e.button!==0||e.target.closest('button'))return;var sx=e.clientX,sy=e.clientY,started=false;
       var mv=function(ev){if(!started&&Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy)>5){started=true;dragStart(kind,id,row,ev.clientX,ev.clientY)}if(started){ev.preventDefault();dragMove(ev.clientX,ev.clientY)}};
@@ -445,10 +557,10 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     inp.onkeydown=function(e){e.stopPropagation();if(e.key==='Enter'){e.preventDefault();finish(true)}else if(e.key==='Escape'){e.preventDefault();finish(false)}};
     inp.onblur=function(){finish(true)};['click','mousedown','dblclick','touchstart'].forEach(function(ev){inp.addEventListener(ev,function(e){e.stopPropagation()})})}
   // ---------- menus ----------
-  function closeMenu(){if(menuEl){menuEl.remove();menuEl=null}$$('.ic.picking').forEach(function(x){x.classList.remove('picking')})}
-  // one popover rule for the hub (menus, PDF ▾, icon picker): close on a press outside, Esc, a click inside the
+  function closeMenu(){if(menuEl){menuEl.remove();menuEl=null}var sm=$('#sendBtn');if(sm)sm.setAttribute('aria-expanded','false');var xb=$('#exportBtn');if(xb)xb.setAttribute('aria-expanded','false'); /* [lane export] */$$('.ic.picking').forEach(function(x){x.classList.remove('picking')})}
+  // one popover rule for the hub (menus, Export ▾, icon picker): close on a press outside, Esc, a click inside the
   // report frame (the hub window loses focus), and when the sidebar scrolls away
-  function outside(e){if(menuEl&&!menuEl.contains(e.target)&&!(e.target.closest&&e.target.closest('#pdfMore,.ic.picking')))closeMenu()}
+  function outside(e){if(menuEl&&!menuEl.contains(e.target)&&!(e.target.closest&&e.target.closest('#exportBtn,#sendBtn,.ic.picking')))closeMenu()}
   document.addEventListener('pointerdown',outside,true);document.addEventListener('click',outside,true);
   addEventListener('blur',function(){if(menuEl&&!(document.activeElement&&menuEl.contains(document.activeElement)))closeMenu()});
   list.addEventListener('scroll',function(){if(menuEl)closeMenu()},{passive:true});
@@ -462,7 +574,7 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     menu([{t:'Copy comment reference',f:function(){copyRef(r.id)}},{t:'Open in new tab',f:function(){open('r/'+r.id+'/','_blank')}},'-',
       {t:'Rename',f:function(){var lb=$('.tab[data-id="'+r.id+'"] .lbl',list);if(lb)inlineRename('report',r,lb)}},{t:'Change icon',f:function(){var ic=$('.tab[data-id="'+r.id+'"] .ic',list);if(ic)pickIcon('report',r,ic)}},
       {t:r.pinned?'Unpin':'Pin to top',f:function(){post({op:r.pinned?'unpin':'pin',id:r.id})}},'-'].concat(moves,['-',
-      {t:r.archived?'Unarchive':'Archive',f:function(){post({op:r.archived?'unarchive':'archive',id:r.id})}},
+      {t:r.archived?'Unarchive':'Archive',f:function(){post({op:r.archived?'unarchive':'archive',id:r.id});if(!r.archived)toast('Archived. Find it under Archived.')/* motion: same toast as the row's Archive button */}},
       {t:'Delete',danger:true,f:function(){askDelete($('.tab[data-id="'+r.id+'"]',list),'report',r,r.title)}}]),e)} // no-dialogs
   function folderMenu(f,e){menu([{t:'New folder',f:function(){newFolder(f)}},'-',{t:'Rename',f:function(){var lb=$('.fold[data-fid="'+f.id+'"] .folder .lbl',list);if(lb)inlineRename('folder',f,lb)}},{t:'Change icon',f:function(){var ic=$('.fold[data-fid="'+f.id+'"] .folder .ic',list);if(ic)pickIcon('folder',f,ic)}},
     {t:f.archived?'Unarchive folder':'Archive folder',f:function(){post({op:f.archived?'folder-unarchive':'folder-archive',id:f.id})}},
@@ -480,16 +592,30 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   // ---------- Contributor avatars: who wrote which report (GET team/footer people; r.person in hub.json) ----------
   var pplF=ls.get('pplF','')||'',ppl=[];
   function pf(r){if(!pplF)return true;var p=r.person||{};return String(p.login||'').toLowerCase()===pplF}
-  function inits(n){return String(n||'?').trim().split(/\s+/).slice(0,2).map(function(w){return w[0]}).join('').toUpperCase()}
-  function drawPeople(){var g=$('#peopleGrid');if(!g)return;g.innerHTML='';g.hidden=!ppl.length;if(!ppl.length)return;var grid=el('div','pg');
-    ppl.forEach(function(p){var k=String(p.login||p.name||'').toLowerCase(),b=el('button','pav'+(pplF===k?' on':''));b.type='button';b.dataset.login=k;
-      b.title=p.name+(p.isMe?' (you)':'')+' · '+(p.state||'offline')+(p.agents&&p.agents.live?' · '+p.agents.live+' agent session'+(p.agents.live>1?'s':''):'');
-      b.setAttribute('aria-label','Show reports by '+p.name);b.setAttribute('aria-pressed',String(pplF===k));
-      var fb=function(){b.insertBefore(el('span','in',inits(p.name)),b.firstChild)};
-      if(p.avatar){var im=el('img');im.alt='';im.src=p.avatar;im.onerror=function(){im.remove();fb()};b.appendChild(im)}else fb();
-      if(p.state==='online'||p.state==='idle')b.appendChild(el('span','pdot '+p.state));
-      b.onclick=function(){setPF(pplF===k?'':k)};grid.appendChild(b)});
-    g.appendChild(grid);
+  // ---------- team-access: project collaborators vs who can open the reports repo ----------
+  // Shows the difference; invites / removals happen only after an inline confirm naming the exact people.
+  var accOpen=false;
+  function accJ(u,o){return fetch(u,o).then(function(r){return r.json()})}
+  function accPost(u,body){return accJ(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})}
+  function accPaint(d){var b=$('#accessBody');b.innerHTML='';if(!d)return;
+    if(d.error){b.appendChild(el('p','muted',d.error));return}
+    var names=function(l){return l.map(function(p){return p.login}).join(', ')};
+    if(d.missing.length){var r=el('div','arow');r.appendChild(el('span','t','Invite '+d.missing.length+(d.missing.length>1?' people':' person')+' from '+d.project+': '+names(d.missing)));
+      var ib=el('button','btn','Invite '+d.missing.length);ib.type='button';ib.id='accInvite';r.appendChild(ib);b.appendChild(r);
+      ib.onclick=function(){InlineUI.confirm(r,{text:'Invite '+names(d.missing)+' to '+d.reports+'? GitHub emails each an invitation.',ok:'Invite',ms:15000}).then(function(ok){if(!ok)return;
+        accPost('team/access/invite',{logins:d.missing.map(function(p){return p.login}),token:(d.confirm||{}).invite}).then(function(x){if(x.error){toast(x.error,{err:true,ms:8000});return}
+          var bad=(x.results||[]).filter(function(y){return !y.ok});toast(bad.length?bad[0].login+': '+bad[0].error:'Invited '+(x.results||[]).length+'. They get access once they accept.',bad.length?{err:true,ms:8000}:{ms:5000});accPaint(x)}).catch(function(){toast('The hub is not answering. Nothing changed.',{err:true})})})}}
+    else b.appendChild(el('p','muted','Everyone on '+d.project+' can open the reports.'));
+    if(d.pending.length)b.appendChild(el('p','muted','Invited, not accepted yet: '+names(d.pending)));
+    if(d.note)b.appendChild(el('p','muted',d.note));
+    d.extra.forEach(function(p){var r=el('div','arow');r.appendChild(el('span','t',p.login+': has access but isn\'t a project collaborator'));var rb=el('button','btn','Remove access');rb.type='button';rb.dataset.login=p.login;r.appendChild(rb);b.appendChild(r);
+      rb.onclick=function(){InlineUI.confirm(r,{text:'Remove '+p.login+"'s access to "+d.reports+'?',ok:'Remove access',danger:true}).then(function(ok){if(!ok)return;
+        accPost('team/access/remove',{login:p.login,token:((d.confirm||{}).remove||{})[p.login]}).then(function(x){if(x.error){toast(x.error,{err:true,ms:8000});return}var y=(x.results||[])[0]||{};toast(y.ok?'Removed '+p.login+"'s access":p.login+': '+y.error,y.ok?{}:{err:true,ms:8000});accPaint(x)}).catch(function(){toast('The hub is not answering. Nothing changed.',{err:true})})})}})}
+  $('#accessBtn').onclick=function(){accOpen=!accOpen;if(!accOpen){$('#accessBody').innerHTML='';return}$('#accessBody').appendChild(el('p','muted','Checking GitHub…'));accJ('team/access').then(accPaint).catch(function(){accPaint({error:'The hub is not answering.'})})};
+  // the avatars are the shared PeopleGrid (ui/people-grid.js), the same component as the report's author filter
+  function drawPeople(){var g=$('#peopleGrid');if(!g)return;g.innerHTML='';g.hidden=!ppl.length;if(!ppl.length)return;var pk=function(p){return String(p.login||p.name||'').toLowerCase()};
+    g.appendChild(PeopleGrid.grid(ppl,{key:pk,on:function(p){return pplF===pk(p)},label:function(p){return 'Show reports by '+p.name},click:function(p){setPF(pplF===pk(p)?'':pk(p))},
+      title:function(p){return p.name+(p.login&&String(p.name||'').toLowerCase()!==String(p.login).toLowerCase()?' (@'+p.login+')':'')+(p.isMe?' (you)':'')+' · '+(p.state||'offline')+(p.agents&&p.agents.live?' · '+p.agents.live+' agent session'+(p.agents.live>1?'s':''):'')}}));
     if(pplF){var who=ppl.find(function(p){return String(p.login||p.name||'').toLowerCase()===pplF})||{name:pplF},chip=el('div','pchip');chip.appendChild(el('span',null,'Showing: '+who.name));
       var x=el('button','ib');x.innerHTML='<svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2 2l6 6M8 2 2 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';x.type='button';x.setAttribute('aria-label','Show everyone’s reports');x.onclick=function(){setPF('')};chip.appendChild(x);g.appendChild(chip)}}
   function setPF(k){pplF=k;ls.set('pplF',k);drawPeople();draw();if(q.value.trim())runSearch()}
@@ -510,11 +636,11 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
       sv.onclick=function(){phJ('team/phone/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({token:inp.value})}).then(function(d){inp.value='';if(d.error)toast(d.error);else phPaint()})};
       gh.onclick=function(){phJ('team/phone/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({useGh:true})}).then(function(d){
         // no-dialogs: the gh warning is an inline confirm on the button row
-        if(d.needsConfirm)return InlineUI.confirm(r2,{text:d.error+' Use it anyway?',ok:'Use it anyway',danger:true,ms:15000}).then(function(ok){if(ok)return phJ('team/phone/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({useGh:true,confirm:true})}).then(function(x){if(x.error)toast(x.error,{err:true,ms:8000});else phPaint()})});if(d.error)toast(d.error,{err:true,ms:8000})})};
+        if(d.needsConfirm)return InlineUI.confirm(r2,{title:'Use it anyway?',detail:d.error,ok:'Use it anyway',danger:true,ms:15000}).then(function(ok){if(ok)return phJ('team/phone/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({useGh:true,confirm:true})}).then(function(x){if(x.error)toast(x.error,{err:true,ms:8000});else phPaint()})});if(d.error)toast(d.error,{err:true,ms:8000})})};
       return}
     phJ('team/phone/link',{method:'POST'}).then(function(l){if(l.error){b.appendChild(el('p','warn',l.error));return}
       var q=el('div','qr');q.innerHTML=l.svg;b.appendChild(q);
-      b.appendChild(el('p',null,'Scan with your phone camera. This code works once, for 2 minutes. The phone keeps your token until you press Sign out there.'));
+      b.appendChild(el('p',null,'Scan with your phone camera. Anyone who scans this within 2 minutes gets access. Don\'t share it. The phone keeps your token until you press Sign out there.'));
       if(s.kind==='gh')b.appendChild(el('p','warn',s.warning));
       var left=el('p'),end=Date.parse(l.expiresAt);b.appendChild(left);
       var tick=function(){var s2=Math.max(0,Math.round((end-Date.now())/1000));left.textContent=s2?'Expires in '+Math.floor(s2/60)+':'+String(s2%60).padStart(2,'0'):'Expired.';if(!s2){clearInterval(phT);q.style.opacity='.25'}};tick();phT=setInterval(tick,1000);
@@ -529,13 +655,20 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   function hl(text,words){var out=document.createDocumentFragment(),low=text.toLowerCase(),i=0;
     while(i<text.length){var best=-1,len=0;words.forEach(function(w){var j=low.indexOf(w,i);if(j>=0&&(best<0||j<best)){best=j;len=w.length}});
       if(best<0){out.appendChild(document.createTextNode(text.slice(i)));break}out.appendChild(document.createTextNode(text.slice(i,best)));var m=el('mark',null,text.slice(best,best+len));out.appendChild(m);i=best+len}return out}
-  function runSearch(){var v=q.value.trim();if(!v){results.hidden=true;list.hidden=false;return}
-    fetch('search?q='+encodeURIComponent(v)).then(function(r){return r.json()}).then(function(rs){var words=v.toLowerCase().split(/\s+/).filter(Boolean);results.innerHTML='';
+  // speed: every keystroke asks at once (no wait; the hub answers a search in about 1 ms). qSeq drops an answer
+  // that comes back after a newer keystroke, so the list always matches what is typed.
+  var qSeq=0;
+  function runSearch(){var v=q.value.trim(),my=++qSeq;if(!v){results.hidden=true;list.hidden=false;return}
+    fetch('search?q='+encodeURIComponent(v)).then(function(r){return r.json()}).then(function(rs){if(my!==qSeq)return;var words=v.toLowerCase().split(/\s+/).filter(Boolean);results.innerHTML='';
       rs=rs.filter(function(x){var r=hub.reports.find(function(y){return y.id===x.id});return !r||pf(r)}); // the avatar filter applies to search too
       if(!rs.length)results.appendChild(el('div','empty','No match.'));
-      rs.forEach(function(r){var d=el('div','res'),b=el('b');b.appendChild(hl(r.title+(r.archived?' (archived)':''),words));d.appendChild(b);if(r.snippet){var sp=el('span');sp.appendChild(hl(r.snippet,words));d.appendChild(sp)}d.onclick=function(){go(r.id)};results.appendChild(d)});
+      // search: the server marks every matched word (word forms and typos too) and says how many of the typed words a report holds
+      var hlr=function(text,ms){var out=document.createDocumentFragment(),i=0;(ms||[]).forEach(function(g){if(g[0]<i)return;if(g[0]>i)out.appendChild(document.createTextNode(text.slice(i,g[0])));out.appendChild(el('mark',null,text.slice(g[0],g[1])));i=g[1]});out.appendChild(document.createTextNode(text.slice(i)));return out};
+      rs.forEach(function(r){var d=el('div','res'),b=el('b');b.appendChild(r.tmarks?hlr(r.title,r.tmarks):hl(r.title,words));if(r.archived)b.appendChild(document.createTextNode(' (archived)'));
+        if(r.words>1){var wb=el('i','rw'+(r.n===r.words?' full':''),r.n+'/'+r.words+' words');wb.title=r.n===r.words?'This report holds every word you typed':'This report holds '+r.n+' of the '+r.words+' words you typed';b.appendChild(wb)}
+        d.appendChild(b);if(r.snippet){var sp=el('span');sp.appendChild(r.marks?hlr(r.snippet,r.marks):hl(r.snippet,words));d.appendChild(sp)}d.onclick=function(){go(r.id)};results.appendChild(d)});
       list.hidden=true;results.hidden=false})}
-  q.oninput=function(){clearTimeout(qt);qt=setTimeout(runSearch,40)};
+  q.oninput=runSearch;
   q.onkeydown=function(e){if(e.key==='Escape'){q.value='';runSearch();q.blur()}if(e.key==='Enter'){var f=$('.res',results);if(f)f.click()}};
   document.addEventListener('keydown',function(e){if(e.key==='/'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();if(phone())openDrawer(true);else if(document.body.classList.contains('autohide'))side.classList.add('show');q.focus()}});
   // ---------- view ----------
@@ -544,29 +677,60 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     if(want==='needs'){showNeeds();return}
     if(nyOn){nyOn=false;$('#needs').hidden=true;var nr=$('#inboxSlot .row.ny');if(nr)nr.classList.remove('on')}
     if(!r)r=rs.find(function(x){return !x.archived});
-    if(!r){$$('iframe.rf').forEach(function(f){f.hidden=true});$('#blank').hidden=false;$('#copyRef').hidden=true;$('#focusBtn').hidden=true;$('#pdfWrap').hidden=true;$('#title').textContent='Report Hub';return}
-    $('#blank').hidden=true;frame.hidden=false;$('#copyRef').hidden=false;$('#focusBtn').hidden=false;$('#pdfWrap').hidden=false;
+    if(!r){$$('iframe.rf').forEach(function(f){f.hidden=true});$('#blank').hidden=false;$('#copyRef').hidden=true;$('#searchBtn').hidden=true;$('#focusBtn').hidden=true;$('#pdfWrap').hidden=true;$('#title').textContent='Report Hub';return}
+    $('#blank').hidden=true;frame.hidden=false;$('#copyRef').hidden=false;$('#searchBtn').hidden=false;$('#focusBtn').hidden=false;$('#pdfWrap').hidden=false;
     $('#title').textContent=(r.icon&&!/^#/.test(r.icon)?r.icon+' ':'')+r.title;document.title=r.title+' · Report Hub';
     markSeen(r.id);markOpened(r);$$('.tab[data-id="'+r.id+'"] .dot').forEach(function(d){d.remove()});if(current!==r.id){current=r.id;showFrame(r.id);syncBar();status();$$('.tab').forEach(function(t){t.classList.toggle('on',t.dataset.id===r.id)})}}
   addEventListener('hashchange',route);
   // ---------- tab cache: keep the last few reports alive so switching back is instant ----------
   var frames={},lru=[],MAXF=6;
+  // bgF: the ONE hidden frame still loading in the background (quiet preloader, or a tab the pointer is on).
+  // staleK: what changed in a kept tab while it was hidden (comments, decisions…): re-read when it is shown.
+  var bgF=null,warmId=null,warmT=0,staleK={};
+  function markStale(id,kind){if(frames[id])(staleK[id]||(staleK[id]={}))[kind]=1}
+  function bgLoad(id){var f=document.createElement('iframe');f.className='rf';f.title='Report';f.dataset.id=id;f.hidden=true;f.loading='eager';bgF=f;
+    f.addEventListener('load',function(){if(bgF===f)bgF=null;olMode();preload()});f.src='r/'+id+'/';$('#main').insertBefore(f,$('#blank'));frames[id]=f;lru.unshift(id);return f}
+  // a light report: its own content (size minus the code every report page carries) is under 150 KB
+  function light(id){var r=hub.reports.find(function(x){return x.id===id});return !!r&&!r.deleted&&!r.archived&&hub.shell>0&&(r.size||0)-hub.shell<150000}
+  // the pointer rests on a tab (80 ms) or presses it: load that report hidden, so the click finds it ready.
+  // One such frame at a time; it takes the place of the oldest kept tab. Mouse only (a touch may be a scroll).
+  function warm(id){if(!id||frames[id]||dragId)return;if(!hub.reports.some(function(x){return x.id===id&&!x.deleted}))return;
+    if(bgF)dropFrame(bgF.dataset.id);bgF=null;if(warmId&&warmId!==current)dropFrame(warmId);
+    for(var i=0;Object.keys(frames).length>=MAXF&&i<lru.length;){if(frames[lru[i]]===frame)i++;else dropFrame(lru[i])}
+    warmId=id;bgLoad(id)}
+  function tabAt(e){return e.pointerType==='mouse'&&e.target.closest?e.target.closest('.tab[data-id]'):null}
+  side.addEventListener('pointerover',function(e){var t=tabAt(e);clearTimeout(warmT);if(t){var id=t.dataset.id;warmT=setTimeout(function(){if(light(id))warm(id)},80)}});
+  side.addEventListener('pointerleave',function(){clearTimeout(warmT)});
+  side.addEventListener('pointerdown',function(e){var t=!e.button&&tabAt(e);if(t){clearTimeout(warmT);warm(t.dataset.id)}},true);
   function showFrame(id){var f=frames[id];
+    // the user asked for a tab: a background load of ANOTHER tab would share the page's one thread, so stop it
+    // (the quiet preloader takes it up again later)
+    if(bgF&&bgF.dataset.id!==id){var bg=bgF;bgF=null;dropFrame(bg.dataset.id)}
+    if(warmId===id)warmId=null;
+    if(f&&staleK[id]){var sk=staleK[id];delete staleK[id];try{for(var k in sk)f.contentWindow.__live.refresh(k)}catch(e){}}
     if(!f){f=(!frame.dataset.id&&!frame.src)?frame:document.createElement('iframe');f.className='rf';f.title='Report';f.dataset.id=id;if(!f.parentNode)$('#main').insertBefore(f,$('#blank'));
       f.addEventListener('load',function(){if(f===frame){syncBar();paintOwner()}olMode();try{if(document.body.classList.contains('focus'))f.contentWindow.__focus(true)}catch(e){}});
       f.src='r/'+id+'/';frames[id]=f;f.addEventListener('load',preload)}
-    $$('iframe.rf').forEach(function(x){x.hidden=x!==f});frame=f;
+    var mOld=frame!==f&&frame&&!frame.hidden?frame:null;/* motion: tab switch cross-fade */
+    $$('iframe.rf').forEach(function(x){x.hidden=x!==f});frame=f;if(window.Motion)Motion.xfade(f,mOld);
     lru=lru.filter(function(x){return x!==id});lru.push(id);
-    while(lru.length>MAXF){var old=lru.shift();if(frames[old]&&frames[old]!==frame){frames[old].remove();delete frames[old]}}}
+    while(lru.length>MAXF){var old=lru.shift();if(frames[old]&&frames[old]!==frame){frames[old].remove();delete frames[old];delete staleK[old]}}
+    preload()}
   // after the open tab is ready, quietly load the next few tabs (sidebar order) so switching to them is instant
-  var preT=0;function preload(){clearTimeout(preT);preT=setTimeout(function(){var ids=$$('.tab[data-id]',list).map(function(t){return t.dataset.id}).filter(function(id){var r=hub.reports.find(function(x){return x.id===id})||{};return !frames[id]&&!r.archived&&(r.size||0)<250000});
-    var room=MAXF-Object.keys(frames).length;if(room<=0||!ids.length)return;var id=ids[0],f=document.createElement('iframe');f.className='rf';f.title='Report';f.dataset.id=id;f.hidden=true;f.loading='eager';
-    f.addEventListener('load',function(){olMode();preload()});f.src='r/'+id+'/';$('#main').insertBefore(f,$('#blank'));frames[id]=f;lru.unshift(id)},1500)}
+  // (light() takes the page code every report carries off the size: the old fixed "under 250 KB" limit stopped
+  // matching any report once that code alone grew past 250 KB, so nothing was preloaded any more)
+  var preT=0;function preload(){clearTimeout(preT);preT=setTimeout(function(){if(bgF)return;var all=$$('.tab[data-id]',list).map(function(t){return t.dataset.id}),at=all.indexOf(current);
+    // the tabs below the open one first (the likely next click), then the rest; light reports only
+    var ids=all.slice(at+1).concat(all.slice(0,Math.max(0,at))).filter(function(id,i,a){return a.indexOf(id)===i&&!frames[id]&&light(id)});
+    var room=MAXF-Object.keys(frames).length;if(!ids.length)return;
+    // all 6 places taken: only the tab right below the open one is worth a place (it replaces the oldest kept tab)
+    if(room<=0){if(at<0||ids[0]!==all[at+1])return;var old=lru.filter(function(x){return frames[x]&&frames[x]!==frame})[0];if(!old)return;dropFrame(old)}
+    bgLoad(ids[0])},1500)}
   var _pre=preload;preload=function(){(window.requestIdleCallback||function(fn){setTimeout(fn,200)})(function(){_pre()},{timeout:4000})};
-  function dropFrame(id){var f=frames[id];if(f&&f!==frame){f.remove();delete frames[id];lru=lru.filter(function(x){return x!==id})}}
+  function dropFrame(id){var f=frames[id];if(f&&f!==frame){if(bgF===f)bgF=null;if(warmId===id)warmId=null;f.remove();delete frames[id];delete staleK[id];lru=lru.filter(function(x){return x!==id})}}
 
   // ---------- Needs you: what waits on the user (GET /needs-you, refetched on the 'needs-you' server event) ----------
-  var ny={count:0,items:[]},nyLoaded=false,nyOn=false,gAt=0,sentOpened={},nyDraft={};
+  var ny={count:0,items:[]},nyLoaded=false,nyOn=false,gAt=0,sentOpened={},nyDraft={},nyCur=-1,nySeenReply={}; /* nyCur: inbox-stepper position; nySeenReply: every reply this page has listed, so a reply that comes back (Undo of a delete) is not toasted as new */
   var NYK={reply:'💬',decision:'?',callout:'!','new-report':'★'},NYL={reply:'Reply',decision:'Decision',callout:'Needs you','new-report':'New report'};
   // every report the page has known (a key in hub.seen; value 0 only means "changed since", not "never opened")
   function seenIds(){return Object.keys(seen||{})}
@@ -589,15 +753,16 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   function paintCount(){var n=ny.forMeCount!=null?ny.forMeCount:ny.count,c=$('#inboxSlot .row.ny .cnt');if(c){c.textContent=String(n);c.classList.toggle('zero',!n)}}
   function fetchNeeds(){return fetch('needs-you?seen='+encodeURIComponent(seenIds().join(','))+nyQs()).then(function(r){return r.json()}).then(applyNeeds).catch(function(){})}
   function applyNeeds(d){if(!d||!d.items)return;var key=function(i){return i.kind+':'+i.report+':'+i.target.id};
-    var had={};ny.items.forEach(function(i){had[key(i)]=1});
-    var fresh=d.items.filter(function(i){return i.kind==='reply'&&!had[key(i)]});
+    var rkey=function(i){return key(i)+'@'+i.at}; // a NEW reply on the same thread has a new time; a restored one keeps its time
+    ny.items.forEach(function(i){nySeenReply[rkey(i)]=1});
+    var fresh=d.items.filter(function(i){return i.kind==='reply'&&!nySeenReply[rkey(i)]});
     if(nyLoaded&&d.count>ny.count&&fresh.length)toast('Claude replied on '+fresh[0].title);
     nyLoaded=true;ny=d;paintCount();if(nyOn)paintNeeds()}
   function nyPost(op){return fetch('needs-you',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({seen:seenIds(),filter:{scope:nyF.scope,types:nyF.type?[nyF.type]:[],person:nyF.person||null,report:nyF.report||null,folder:nyF.folder||null}},op))}).then(function(r){return r.json()}).then(function(d){if(d.error)throw new Error(d.error);applyNeeds(d)})}
   function markOpened(r){if(r.opened||sentOpened[r.id])return;sentOpened[r.id]=1;nyPost({op:'opened',id:r.id}).catch(function(){})}
   function ago(at){var s=Math.max(0,(Date.now()-Date.parse(at))/1000);return s<60?'now':s<3600?Math.round(s/60)+' min':s<86400?Math.round(s/3600)+' h':Math.round(s/86400)+' d'}
-  function showNeeds(){nyOn=true;current=null;$$('iframe.rf').forEach(function(f){f.hidden=true});$('#blank').hidden=true;$('#needs').hidden=false;
-    ['#copyRef','#focusBtn','#pdfWrap','#owner','#sendBtn','#hubOutline'].forEach(function(s){var x=$(s);if(x)x.hidden=true});
+  function showNeeds(){if(window.Motion&&$('#needs').hidden)Motion.xfade($('#needs'),null);/* motion: the Inbox fades in */nyOn=true;current=null;$$('iframe.rf').forEach(function(f){f.hidden=true});$('#blank').hidden=true;$('#needs').hidden=false;
+    ['#copyRef','#searchBtn','#focusBtn','#pdfWrap','#owner','#sendBtn','#sendWrap','#hubOutline','#hubViews'].forEach(function(s){var x=$(s);if(x)x.hidden=true});
     $('#title').textContent='Inbox';document.title='Inbox · Report Hub';
     $$('.tab').forEach(function(t){t.classList.remove('on')});var nr=$('#inboxSlot .row.ny');if(nr)nr.classList.add('on');paintNeeds();fetchNeeds()}
   function openItem(i){var th=i.kind==='reply'||i.kind==='mention';if(th)nyPost({op:'read',id:i.report,threadId:i.target.id}).catch(function(){});
@@ -605,14 +770,31 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
     var f=frames[i.report],tries=0,hit=function(){var w;try{w=f.contentWindow}catch(e){}if(w&&w.__focusThread){w.__focusThread(i.target.id);return}if(++tries<40)setTimeout(hit,150)};if(f)hit()}
   function act(b,p){b.disabled=true;p.then(fetchNeeds).catch(function(e){b.disabled=false;toast('Failed: '+e.message)})}
   function jpost(url,op){return fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(op)}).then(function(r){return r.json()}).then(function(d){if(d.error)throw new Error(d.error);return d})}
-  function paintNeeds(){var box=$('#needs');
+  // motion: Inbox cards. A card that is handled slides out first, then the list is rebuilt: the rest slide up, new ones slide in.
+  function paintNeeds(){var box=$('#needs');if(!MO()||box.hidden){paintNeeds0();return}
+    var keep={};ny.items.forEach(function(i){keep[i.kind+':'+i.report+':'+i.target.id]=1});
+    var gone=$$('.nyr',box).filter(function(r){return r.dataset.mk&&!keep[r.dataset.mk]}),run=function(){Motion.list(box,'.nyr',function(e){return e.dataset.mk},paintNeeds0,{enter:'translateY(10px)'})};
+    if(!gone.length||paintNeeds.busy){run();return}paintNeeds.busy=1;Motion.out(gone,'translateX(28px)',function(){paintNeeds.busy=0;run()})}
+  function paintNeeds0(){var box=$('#needs');
     $$('textarea',box).forEach(function(t){if(!t.parentNode.hidden)nyDraft[t.dataset.k]=t.value});var focusK=document.activeElement&&box.contains(document.activeElement)&&document.activeElement.dataset.k;
     box.innerHTML='';
     nyBar(box);
     if(!ny.items.length){box.appendChild(el('div','nye',nyQs()?'Nothing matches these filters.':'Your inbox is empty.'));return}
-    box.appendChild(el('div','nyh',ny.count+(ny.count===1?' item':' items')+(nyF.scope==='all'?' for the team':' wait on you')+' · newest first'));
-    ny.items.forEach(function(i){var k=i.kind+':'+i.report+':'+i.target.id,row=el('div','nyr k-'+i.kind);row.dataset.kind=i.kind;row.dataset.report=i.report;
-      var kk=el('span','k',NYK[i.kind]||'•');kk.title=NYL[i.kind];row.appendChild(kk);
+    // inbox-stepper: header line + the shared stepper (previous / next item, "2 / 5"; wraps around at the ends)
+    var nyh=el('div','nyh');nyh.appendChild(el('span','nyt',ny.count+(ny.count===1?' item':' items')+(nyF.scope==='all'?' for the team':' wait on you')+' · newest first'));
+    var stp=el('span','stepper');stp.setAttribute('role','group');stp.setAttribute('aria-label','Step through the Inbox');
+    var SV=function(d){return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="'+d+'"/></svg>'};
+    var sp=el('button','st-btn');sp.type='button';sp.id='nyPrev';sp.setAttribute('aria-label','Previous item');sp.innerHTML=SV('M4 10l4-4 4 4');
+    var sn=el('button','st-btn');sn.type='button';sn.id='nyNext';sn.setAttribute('aria-label','Next item');sn.innerHTML=SV('M4 6l4 4 4-4');
+    var sc=el('span','st-count');sc.id='nyPos';sc.setAttribute('aria-live','polite');stp.appendChild(sp);stp.appendChild(sn);stp.appendChild(sc);nyh.appendChild(stp);box.appendChild(nyh);
+    var nyStep=function(to){var rows=$$('.nyr',box);if(!rows.length)return;nyCur=Math.max(0,Math.min(rows.length-1,to));rows.forEach(function(r,j){r.classList.toggle('cur',j===nyCur)});
+      var r=rows[nyCur];if(r){r.scrollIntoView({block:'nearest'});var ob=$$('.acts .btn',r).pop();if(ob)ob.focus({preventScroll:true})}nyPaintStep()};
+    /* stepper-wrap: the buttons never grey out at the ends; Next on the last item goes to the first, Previous on the first goes to the last */
+    var nyPaintStep=function(){var n=$$('.nyr',box).length;sc.textContent=(nyCur<0?0:nyCur+1)+' / '+n;sp.disabled=sn.disabled=!n};
+    sp.onclick=function(){var n=$$('.nyr',box).length;nyStep(nyCur<=0?n-1:nyCur-1)};sn.onclick=function(){var n=$$('.nyr',box).length;nyStep(nyCur<0||nyCur>=n-1?0:nyCur+1)};
+    setTimeout(function(){if(nyCur>=$$('.nyr',box).length)nyCur=$$('.nyr',box).length-1;if(nyCur>=0)$$('.nyr',box).forEach(function(r,j){r.classList.toggle('cur',j===nyCur)});nyPaintStep()},0);
+    ny.items.forEach(function(i){var k=i.kind+':'+i.report+':'+i.target.id,row=el('div','nyr k-'+i.kind);row.dataset.kind=i.kind;row.dataset.report=i.report;row.dataset.mk=k;/* motion: card key */
+      var kk=el('span','k',NYK[i.kind]||'•');kk.title=NYL[i.kind];if(window.__authors)window.__authors.stamp(kk,i);/* authors: the badge takes its author's colour (the row's own data-kind is the item type) */row.appendChild(kk);
       var t1=el('div','t1');t1.appendChild(el('span','rt',i.title));t1.appendChild(el('span','meta',(i.who&&(i.kind==='mention'||(i.kind==='reply'&&i.who.login!=='claude'))?i.who.name+' · ':'')+(i.owner||'no owner')+' · '+ago(i.at)));row.appendChild(t1);
       var tx=el('div','tx',NYL[i.kind]+': '+i.text);tx.title=i.text;row.appendChild(tx);
       var acts=el('div','acts'),open=el('button','btn','Open');open.onclick=function(){openItem(i)};
@@ -627,25 +809,100 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
       else if(i.kind==='callout'){var hb=el('button','btn','Mark handled');hb.onclick=function(){act(hb,nyPost({op:'handled',id:i.report,key:i.target.id}))};acts.appendChild(hb)}
       acts.appendChild(open);row.appendChild(acts);if(row._wrap)row.appendChild(row._wrap);box.appendChild(row)})}
   fetchNeeds();
-  // ---------- owner session + status, Send to agent ----------
+  // ---------- owner session + status, Send comments to agent ----------
   var st={};
   function status(){return fetch('status').then(function(r){return r.json()}).then(function(d){st=d.reports||{};paintOwner()}).catch(function(){})}
-  function paintOwner(){var s=current&&st[current];$('#sendBtn').hidden=!(s&&s.owner);try{frame.contentWindow.__owner&&frame.contentWindow.__owner(s||null)}catch(e){}}
+  function paintOwner(){var s=current&&st[current];/* the split stays while a report is open: ⧉ copy works with or without an agent session */$('#sendBtn').hidden=$('#sendAll').hidden=!(s&&s.owner);$('#sendWrap').hidden=!current;try{frame.contentWindow.__owner&&frame.contentWindow.__owner(s||null)}catch(e){}colSync()}
+  // [lane sendbtn] the Send split sits exactly over the comments column of the open report: same left edge, same right
+  // edge, and it follows the column while it is resized (--cmw). No side column (phone sheet, focus mode, no agent
+  // session) = the split keeps its own size. The hub only READS the report page's layout; it changes nothing in it.
+  var colDoc=null,colRO=null,colMO=null,colT=0,colT2=0;
+  function alignSend(){var w=$('#sendWrap'),bar=$('#bar'),ok=false,r,fr;
+    try{var d=frame&&!frame.hidden&&frame.contentDocument,m=d&&d.getElementById('margin'),th=d&&d.getElementById('threads');
+      if(m&&!w.hidden&&!$('#sendBtn').hidden&&!document.body.classList.contains('focus')){/* the edges of the comment cards (#threads), not of the column's padding */r=(th&&th.offsetWidth?th:m).getBoundingClientRect();fr=frame.getBoundingClientRect();var cs=frame.contentWindow.getComputedStyle(m);
+        ok=r.width>=240&&cs.position!=='fixed'&&cs.display!=='none'&&cs.visibility!=='hidden'&&r.right<=fr.width+1}}catch(e){}
+    if(!ok){if(w.classList.contains('col')){w.classList.remove('col');w.style.width=w.style.marginRight=''}return}
+    var br=bar.getBoundingClientRect(),pr=parseFloat(getComputedStyle(bar).paddingRight)||0,after=0;
+    for(var n=w.nextElementSibling;n;n=n.nextElementSibling)if(n.offsetWidth)after+=n.offsetWidth+(parseFloat(getComputedStyle(bar).columnGap)||0);
+    w.classList.add('col');w.style.width=r.width.toFixed(2)+'px';w.style.marginRight=Math.max(0,br.right-pr-after-(fr.left+r.right)).toFixed(2)+'px';
+    /* a column wider than the room left in the bar: keep the right edge on the column, give up the left edge */
+    var ov=w.getBoundingClientRect().right-(fr.left+r.right);if(ov>0.5)w.style.width=Math.max(200,r.width-ov).toFixed(2)+'px'}
+  function alignSoon(){cancelAnimationFrame(colT);colT=requestAnimationFrame(alignSend);clearTimeout(colT2);colT2=setTimeout(alignSend,260)}
+  function colSync(){var d=null,m=null;try{d=frame&&!frame.hidden&&frame.contentDocument;m=d&&d.getElementById('margin')}catch(e){}
+    if(d===colDoc||!m||typeof ResizeObserver==='undefined'){alignSoon();return}
+    if(colRO)colRO.disconnect();if(colMO)colMO.disconnect();colDoc=d;
+    colRO=new ResizeObserver(alignSoon);[m,d.documentElement,d.querySelector('.layout'),$('#bar'),frame].forEach(function(x){if(x)colRO.observe(x)});
+    colMO=new MutationObserver(alignSoon);[d.documentElement,m,d.querySelector('.layout')].forEach(function(x){if(x)colMO.observe(x,{attributes:true,attributeFilter:['class','style','hidden']})});
+    alignSoon()}
+  addEventListener('resize',alignSoon);
   setInterval(function(){if(!document.hidden)status()},4000);
-  // Send to agent: "Sending…" + disabled while it runs (a double click sends once), then a toast that stays 5 s
+  // Send comments to agent: "Sending…" + disabled while it runs (a double click sends once), then a toast that stays 5 s
   function longToast(t){toast(t);var x=$('#toast');clearTimeout(x._t);x._t=setTimeout(function(){x.classList.remove('on')},5000)}
-  $('#sendBtn').onclick=function(){if(!current||this.dataset.busy)return;var b=this,lbl=b.querySelector('.lbl'),was=lbl?lbl.textContent:'';b.dataset.busy='1';b.disabled=true;if(lbl)lbl.textContent='Sending…';b.setAttribute('aria-busy','true');
-    var done=function(){delete b.dataset.busy;b.disabled=false;if(lbl)lbl.textContent=was;b.removeAttribute('aria-busy')};
-    fetch('r/'+current+'/send',{method:'POST'}).then(function(r){return r.json()}).then(function(d){done();if(d.error){longToast(d.error);return}
-      if(d.empty){longToast('No open comments to send');return}
-      var n=d.count+' open comment'+(d.count===1?'':'s');
-      longToast(d.delivered==='socket'?'Sent '+n+' to '+d.owner:'Couldn\'t reach '+d.owner+'. Queued, it will see them when it runs');status()}).catch(function(){done();longToast('Not sent: the hub did not answer')})};
+  // [lane sendbtn] ➤ "Send all now": every open comment at once, no panel, no instructions
+  $('#sendAll').onclick=function(e){e.stopPropagation();if(!current||this.dataset.busy)return;var b=this;closeMenu();b.dataset.busy='1';b.disabled=true;b.setAttribute('aria-busy','true');
+    /* stays busy at least 1.2 s: a fast hub answers in a few ms, and a double tap must still send once */
+    var t0=Date.now(),done=function(){setTimeout(function(){delete b.dataset.busy;b.disabled=false;b.removeAttribute('aria-busy')},Math.max(0,1200-(Date.now()-t0)))};
+    sendNow(current,null).then(done,done)};
+  // one sender for ➤ (body null = every open comment) and the review panel (body = ticked comments + instructions);
+  // resolves true when the hub took it
+  function sendNow(id,body){return fetch('r/'+id+'/send',body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{method:'POST'}).then(function(r){return r.json()}).then(function(d){if(d.error){longToast(d.error);return false}
+      if(d.empty){longToast('No open comments to send');return false}
+      var n=d.count+' open comment'+(d.count===1?'':'s')+(d.instructions?' and your instructions':'');
+      var fb=d.forkFallback?' Couldn’t run it apart ('+d.forkFallback+').':'';
+      longToast(d.subagent&&d.delivered==='socket'?'Sent '+n+' to '+d.owner+' as a subagent task. Only one short line went into its chat':d.subagent?'Queued '+n+' for '+d.owner+' as a subagent task. It starts on its next action':d.delivered==='fork'?'Sent '+n+' to '+(d.background?'a background session: ':'a fork: ')+d.fork+'. '+d.owner+' gets one line when it is done':d.delivered==='socket'?'Sent '+n+' to '+d.owner+'.'+fb:fb?'Couldn\'t reach '+d.owner+'. Queued '+n+'.'+fb:'Couldn\'t reach '+d.owner+'. Queued '+n+', it will see them when it runs');status();return true}).catch(function(){longToast('Not sent: the hub did not answer');return false})}
+  // ---------- "Send comments to agent" opens the review panel: tick the comments to send, add instructions (a draft per report), see the target, Send ----------
+  function sendDraft(id,v){var all=ls.get('sendDraft',{})||{};if(v===undefined)return all[id]||'';if(v)all[id]=v;else delete all[id];ls.set('sendDraft',all)}
+  function cut(s,n){s=String(s||'').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n-1)+'…':s}
+  $('#sendBtn').onclick=function(e){e.stopPropagation();var more=this;if(menuEl&&menuEl.dataset.of==='send'){closeMenu();return}if(!current)return;closeMenu();
+    var id=current,s=st[id]||{},p=el('div','menu sendp');p.dataset.of='send';p.setAttribute('role','dialog');p.setAttribute('aria-label','Send comments to agent');
+    p.appendChild(el('div','sph','Send comments to agent'));
+    var to=el('div','spto');to.appendChild(el('span','spl','To'));to.appendChild(el('b',null,s.owner||'no agent session'));if(s.status)to.appendChild(el('span','sps','· '+s.status));to.title='The report\'s agent session. Change it with the Agent Session pill in the report.';p.appendChild(to);
+    // "Work runs in:" for this send only; starts from my per-report pick (status .run). Same choice as the report's.
+    var frm=null;if(s.owner){var RT={direct:'Goes straight into '+s.owner+'’s conversation.',subagent:s.owner+' starts a helper; its chat gets one short line.',fork:'A copy of '+s.owner+' does the work in its own session.',background:'A fresh session runs the work and reports back to '+s.owner+' when done.'};
+      var line=el('div','runline');line.appendChild(el('span','rll','Work runs in:'));frm=el('span','runmode');frm.id='sendRun';frm.setAttribute('role','radiogroup');frm.setAttribute('aria-label','Work runs in');
+      var m0=['direct','subagent','fork','background'].indexOf(s.run)>=0?s.run:'direct',pick=function(k){frm.querySelectorAll('button').forEach(function(x){var on=x.dataset.m===k;x.setAttribute('aria-checked',on?'true':'false');x.tabIndex=on?0:-1})};
+      [['direct','Main chat'],['subagent','Subagent'],['fork','Fork'],['background','Background session']].forEach(function(x){var b=el('button',null,x[1]);b.type='button';b.dataset.m=x[0];b.setAttribute('role','radio');b.title=RT[x[0]];b.onclick=function(){pick(x[0])};frm.appendChild(b)});
+      frm.addEventListener('keydown',function(e){var bs=[].slice.call(frm.querySelectorAll('button')),i=bs.indexOf(document.activeElement),d=e.key==='ArrowRight'||e.key==='ArrowDown'?1:e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:0;if(i<0||!d)return;e.preventDefault();var n=bs[(i+d+bs.length)%bs.length];n.focus({preventScroll:true});pick(n.dataset.m)});
+      pick(m0);line.appendChild(frm);p.appendChild(line)}
+    var runOf=function(){return frm?(frm.querySelector('[aria-checked="true"]')||{}).dataset.m||'direct':undefined};
+    var cnt=el('div','spc','Loading comments…'),lst=el('div','splist');
+    var lab=el('label','spl2','Extra instructions for the agent');lab.htmlFor='sendText';p.appendChild(lab);
+    var ta=el('textarea');ta.id='sendText';ta.rows=3;ta.placeholder='Optional. For example: answer the pricing comments first.';ta.value=sendDraft(id);ta.oninput=function(){sendDraft(id,ta.value)};p.appendChild(ta);
+    var row=el('div','sprow'),hint=el('span','sphint',(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl')+' + Enter sends · Esc closes'),ok=el('button','btn pri','Send');ok.type='button';ok.id='sendGo';ok.disabled=true;row.appendChild(hint);row.appendChild(ok);p.appendChild(row);
+    /* the comment checklist sits under the box + Send and scrolls on its own */p.appendChild(cnt);p.appendChild(lst);
+    var boxes=[],paint=function(){var n=boxes.filter(function(b){return b.checked}).length;cnt.textContent=boxes.length?n+' of '+boxes.length+' open comment'+(boxes.length===1?'':'s')+' will be sent':'No open comments to send';ok.disabled=!n||!!ok.dataset.busy;ok.textContent=n?'Send '+n+' comment'+(n===1?'':'s'):'Send'};
+    var go=function(){if(ok.disabled)return;ok.dataset.busy='1';ok.disabled=true;ok.textContent='Sending…';
+      sendNow(id,{threads:boxes.filter(function(b){return b.checked}).map(function(b){return b.value}),instructions:ta.value,run:runOf()}).then(function(done){delete ok.dataset.busy;if(done){sendDraft(id,'');if(menuEl===p)closeMenu()}else paint()})};
+    ok.onclick=go;p.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&(ev.metaKey||ev.ctrlKey)){ev.preventDefault();go()}});
+    document.body.appendChild(p);menuEl=p;more.setAttribute('aria-expanded','true');
+    var r=$('#sendWrap').getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(8,Math.min(r.right-p.offsetWidth,innerWidth-p.offsetWidth-8))+'px';
+    fetch('r/'+id+'/comments').then(function(x){return x.json()}).then(function(d){if(menuEl!==p)return;lst.innerHTML='';
+      (d.threads||[]).filter(function(t){return t.status==='open'&&t.kind!=='update'}).forEach(function(t){var ms=(t.messages||[]).filter(function(m){return !m.deleted}),ask=ms.filter(function(m){return m.author!=='claude'}).slice(-1)[0]||ms.slice(-1)[0]||{};
+        var l=el('label','spi'),c=el('input');c.type='checkbox';c.checked=true;c.value=t.id;c.onchange=paint;boxes.push(c);l.appendChild(c);var tx=el('span','spt');tx.appendChild(el('span','spq','“'+cut(t.anchor&&t.anchor.quote,48)+'”'));tx.appendChild(el('span','spm',cut(ask.text,90)));l.appendChild(tx);lst.appendChild(l)});
+      paint()}).catch(function(){if(menuEl===p)cnt.textContent='Can\'t load the comments: the hub did not answer. Close and try again.'});
+    ta.focus({preventScroll:true})};
   // ---------- ⋯ menu: PDF, compact rows, focus ----------
   function fw(){try{return frame.contentWindow}catch(e){return null}}
-  window.__hubFocus=function(on){closeMenu();var v=on==null?!document.body.classList.contains('focus'):!!on;document.body.classList.toggle('focus',v);$('#focusBtn').classList.toggle('on',v);$('#focusBtn').setAttribute('aria-pressed',v);$$('iframe.rf').forEach(function(f){try{f.contentWindow.__focus(v)}catch(e){}});toast(v?'Focus mode (press f to leave)':'Focus mode off')};
+  window.__hubFocus=function(on){closeMenu();var v=on==null?!document.body.classList.contains('focus'):!!on;document.body.classList.toggle('focus',v);alignSoon();$('#focusBtn').classList.toggle('on',v);$('#focusBtn').setAttribute('aria-pressed',v);$$('iframe.rf').forEach(function(f){try{f.contentWindow.__focus(v)}catch(e){}});toast(v?'Focus mode (press f to leave)':'Focus mode off')};
   $('#focusBtn').onclick=function(){window.__hubFocus()};
-  $('#pdfBtn').onclick=function(e){var w=fw();if(w&&w.__pdf)w.__pdf(!!e.altKey)};
-  $('#pdfMore').onclick=function(e){e.stopPropagation();if(menuEl&&menuEl.dataset.of==='pdf'){closeMenu();return}menu([{t:'Save as PDF',f:function(){var w=fw();if(w&&w.__pdf)w.__pdf(false)}},{t:'Save as PDF with comments',f:function(){var w=fw();if(w&&w.__pdf)w.__pdf(true)}}],e);if(menuEl)menuEl.dataset.of='pdf'};
+  // [lane export] Export ▾: the open report builds the panel (keys.js __exportPanel) in this document; it follows the
+  // hub's one popover rule (outside press, Esc). On a phone the same panel opens from the ⋯ menu ("Export…").
+  function exportPanel(a){var w=fw();if(!w||!w.__exportPanel)return;closeMenu();var p=w.__exportPanel(document,closeMenu);p.classList.add('menu');p.dataset.of='export';document.body.appendChild(p);menuEl=p;
+    var r=a.getBoundingClientRect(),pw=p.offsetWidth;p.style.top=(r.bottom+8)+'px';p.style.left=Math.max(8,Math.min(r.right-pw,innerWidth-pw-8))+'px';
+    if(a.id==='exportBtn')a.setAttribute('aria-expanded','true');var g=p.querySelector('.expgo');if(g)g.focus({preventScroll:true})}
+  $('#exportBtn').onclick=function(e){e.stopPropagation();if(menuEl&&menuEl.dataset.of==='export'){closeMenu();return}exportPanel(this)};
+  // search inside the open report (templates/report/search.js): the button, and Cmd/Ctrl+F while the hub itself has the keys
+  // (the Search button sits in the middle switch, #hubViews; the report page tells us when its search is on)
+  $('#searchBtn').onclick=function(){var w=fw();if(w&&w.__search)w.__search('toggle')};
+  window.__hubSearch=function(on){var w=fw(),s=null;try{s=w&&w.__searchState?w.__searchState():null}catch(e){}var v=s?s.on:!!on,b=$('#searchBtn');b.classList.toggle('on',v);b.setAttribute('aria-pressed',String(v))};
+  document.addEventListener('keydown',function(e){if(!(e.metaKey||e.ctrlKey)||e.altKey||e.shiftKey||(e.key!=='f'&&e.key!=='F')||$('#searchBtn').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName||'')||e.target.isContentEditable)return;var w=fw();if(w&&w.__search){e.preventDefault();w.__search()}});
+  // phone (< 600px): the folded right-side buttons, as one ⋯ menu; each item clicks the real (hidden) button
+  $('#barMore').onclick=function(e){e.stopPropagation();if(menuEl&&menuEl.dataset.of==='more'){closeMenu();return}var w=fw(),it=[];
+    /* search: Search is in the middle switch on every screen size, so it is not repeated here */
+    if(!$('#focusBtn').hidden)it.push({t:document.body.classList.contains('focus')?'Leave focus mode':'Focus mode',f:function(){window.__hubFocus()}});
+    if(!$('#pdfWrap').hidden&&w&&w.__exportPanel)it.push({t:'Export…',f:function(){exportPanel($('#barMore'))}}); /* [lane export] */
+    if(!$('#phoneBtn').hidden)it.push({t:'Sign in on phone',f:function(){$('#phoneBtn').click()}});
+    menu(it,e);if(menuEl)menuEl.dataset.of='more'};
   document.addEventListener('keydown',function(e){if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.key==='g'){gAt=Date.now();return}
     if(e.key==='n'&&Date.now()-gAt<900){gAt=0;e.preventDefault();go('needs');return}
@@ -653,7 +910,7 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   // no-dialogs: one shared toast (with Undo) for the hub
   function toast(t,o){if(window.InlineUI)return InlineUI.toast(t,o);var x=$('#toast');x.textContent=t;x.classList.add('on');clearTimeout(x._t);x._t=setTimeout(function(){x.classList.remove('on')},1800)}
   // no-dialogs: delete with an inline confirm on the row, then an Undo toast
-  function askDelete(host,kind,item,name,note){if(!host)return;InlineUI.confirm(host,{text:'Delete "'+name+'"?'+(note?' '+note:''),ok:'Delete',danger:true}).then(function(ok){if(!ok)return;
+  function askDelete(host,kind,item,name,note){if(!host)return;/* inlineui: the row stays and gets a red outline, the question sits right under it */InlineUI.confirm(host,{title:'Delete "'+name+'"?',detail:note||'',ok:'Delete',danger:true,mode:'under'}).then(function(ok){if(!ok)return;
     var wasArch=!!item.archived;post(kind==='folder'?{op:'folder-delete',id:item.id}:{op:'delete',id:item.id}).then(function(done){if(done)toast('Deleted "'+name+'"',{undo:function(){post(kind==='folder'?{op:'folder-restore',id:item.id}:{op:'restore',id:item.id}).then(function(){if(wasArch)post(kind==='folder'?{op:'folder-archive',id:item.id}:{op:'archive',id:item.id})})}})})})}
   function copyRef(id){fetch('r/'+id+'/ref').then(function(r){return r.text()}).then(function(txt){
     var done=function(){toast('Reference copied')};
@@ -665,7 +922,28 @@ input.rn{font:inherit;font-size:inherit;width:100%;min-width:0;padding:2px 6px;b
   function fclick(sel){var d=fdoc(),b=d&&d.querySelector(sel);if(b)b.click()}
   $('#hubOutline').onclick=function(){fclick('#outlineBtn')};
   function syncBar(){var d=fdoc(),ok=!frame.hidden&&d&&d.getElementById('cmtBtn');
-    var ob=d&&d.getElementById('outlineBtn');$('#hubOutline').hidden=!(ok&&ob&&innerWidth<=900&&d.querySelector('#outline a'))}
+    var ob=d&&d.getElementById('outlineBtn');$('#hubOutline').hidden=!(ok&&ob&&innerWidth<=900&&d.querySelector('#outline a'));paintViews()}
+  // topbar: Decisions / Highlights. The open report draws the list views; this pair shows its counts and drives it.
+  // search: the middle group (Search icon + the switch) is centred over the REPORT column of the open report, not over
+  // the window: its centre follows that column as the sidebar, the outline and the comments column change width.
+  // How: the free space of the bar is two spacers, one on each side of the pair. The left one gets the exact width
+  // that puts the switch over the column; when that is not enough room, the report title gives way (it shortens
+  // with …, and leaves when under 28px). Nothing overlaps; on a phone (one column) the bar is left as it is.
+  function midPlace(){var v=$('#hubViews'),sb=$('#searchBtn'),sps=$$('#bar > .sp'),ti=$('#title');if(sps.length<2)return;sps[0].style.flex='';ti.style.maxWidth=ti.style.minWidth='';if(v.hidden||innerWidth<=600)return;
+    var w=fw(),d=null;try{d=!frame.hidden&&w&&w.document.getElementById('doc')}catch(e){}if(!d)return;
+    var fr=frame.getBoundingClientRect(),dr=d.getBoundingClientRect();if(!dr.width)return;
+    var vr=v.getBoundingClientRect(),sr=sb.getBoundingClientRect(),s1=sps[0].getBoundingClientRect(),s2=sps[1].getBoundingClientRect(),room=s1.width+s2.width;
+    var x=fr.left+dr.left+dr.width/2-vr.width/2-(vr.left-sr.left)-(sr.left-s1.right)-s1.left; // the width the left spacer needs
+    if(x<0){var tw=ti.getBoundingClientRect().width,cut=Math.min(-x,tw),left=Math.floor(tw-cut);if(left<28){left=0;cut=tw} // under 28px a title is noise: the sidebar tab still names the report
+      if(cut>0){ti.style.minWidth='0';ti.style.maxWidth=left+'px';room+=cut}x=0}
+    sps[0].style.flex='0 0 '+Math.round(Math.max(0,Math.min(room,x)))+'px'}
+  window.__hubMid=midPlace;addEventListener('resize',midPlace);if(window.ResizeObserver){var mro=new ResizeObserver(midPlace);mro.observe($('#bar'));mro.observe($('#main'))}
+  function paintViews(){var w=fw(),s=null;try{s=!frame.hidden&&w&&w.__viewState?w.__viewState():null}catch(e){}$('#hubViews').hidden=!s;$('#searchBtn').hidden=!s;midPlace();if(!s)return;
+    [['#hubRep',null],['#hubDec','decisions'],['#hubHl','highlights']].forEach(function(x){var b=$(x[0]),on=s.kind===x[1];if(x[1])b.querySelector('b').textContent=s[x[1]];b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});$('#hubDec').classList.toggle('has',s.decisions>0);if(window.__hubSearch)window.__hubSearch()}
+  window.__hubViews=paintViews;
+  $('#hubRep').onclick=function(){var w=fw();if(w&&w.__viewClose)w.__viewClose(true)};$('#hubDec').onclick=function(){var w=fw();if(w&&w.__viewToggle)w.__viewToggle('decisions')};$('#hubHl').onclick=function(){var w=fw();if(w&&w.__viewToggle)w.__viewToggle('highlights')};
+  // Esc while the focus is on the hub bar (the click left it there): leave the list view, back to the report
+  document.addEventListener('keydown',function(e){if(e.key!=='Escape'||menuEl||document.querySelector('.iui-line')||!$('#phoneDlg').hidden||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;var w=fw();try{if(w&&w.__searchState&&w.__searchState().on){w.__search(false);e.preventDefault();return} /* search: Esc closes the search box first */if(w&&w.__viewClose&&w.__viewClose())e.preventDefault()}catch(x){}},true);
   frame.addEventListener('load',syncBar);setInterval(syncBar,1000);addEventListener('resize',syncBar);
   // keep the active report's open-comment count fresh after commenting inside the frame
   fetch('hub.json').then(function(r){return r.json()}).then(set);

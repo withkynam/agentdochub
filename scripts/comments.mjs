@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { load, applyToFile, localTime, purge } from './comments-store.mjs';
+import { sendable, humanReplied, quoteOf } from './comments-core.mjs';
 import { replySession } from './reply-session.mjs';
 import { modelForMarkdown, anchorFor } from './reanchor.mjs';
 import { findAnchor } from './anchor.mjs';
@@ -24,12 +25,17 @@ if (!cmd || !file) die('usage: comments.mjs list|reply|resolve|reopen <report.co
 try {
   if (cmd === 'list') {
     const all = rest.includes('--all');
-    const ts = load(file).threads.filter((t) => t.status !== 'deleted' && (all || t.status === 'open'));
+    // update notes (the hub's own "this section changed" notes) need an answer only once someone replied in them;
+    // an unanswered one is listed only with --all
+    const ts = load(file).threads.filter((t) => t.status !== 'deleted' && (all || (t.status === 'open' && sendable(t))));
     if (!ts.length) console.log(all ? 'No comments.' : 'No open comments.');
     for (const t of ts) {
-      console.log(`[${t.id}] ${t.status}  #${t.anchor.headingId || '-'}${t.detached ? '  DETACHED (its text is gone: reanchor or resolve it)' : ''}`);
-      console.log(`  quote: "${t.anchor.quote.replace(/\s+/g, ' ').slice(0, 200)}"`);
-      for (const m of t.messages.filter((x) => !x.deleted)) console.log(`  ${m.author} (${localTime(m.at)}): ${m.text.replace(/\n/g, '\n    ')}`);
+      console.log(`[${t.id}] ${t.status}${t.kind === 'update' ? (humanReplied(t) ? '  UPDATE NOTE (the user replied: answer it)' : '  UPDATE NOTE (no answer needed)') : ''}  #${t.anchor.headingId || '-'}${t.detached ? '  DETACHED (its text is gone: reanchor or resolve it)' : ''}`);
+      console.log(t.anchor.general ? `  ${quoteOf(t)}` : `  quote: "${t.anchor.quote.replace(/\s+/g, ' ').slice(0, 200)}"`);
+      for (const m of t.messages.filter((x) => !x.deleted)) {
+        console.log(`  ${m.author} (${localTime(m.at)}): ${m.text.replace(/\n/g, '\n    ')}`);
+        for (const f of m.files || []) console.log(`    attached ${f.name}: ${path.join(path.dirname(file), f.path)}`); // attachments
+      }
       console.log('');
     }
   } else if (cmd === 'show') {
@@ -40,15 +46,23 @@ try {
     try { md = fs.readFileSync(file.replace(/comments\.json$/, 'report.md'), 'utf8'); } catch {}
     const q = t.anchor.quote.replace(/^\[[^\]]*\]\s*/, ''), i = md.indexOf(q);
     console.log(`[${t.id}] ${t.status}  #${t.anchor.headingId || '-'}${t.anchor.block ? `  block ${t.anchor.block}` : ''}${t.anchor.item ? `  item "${t.anchor.item}"` : ''}`);
-    console.log(`quote: "${t.anchor.quote}"`);
-    if (i >= 0) console.log(`context:\n  …${md.slice(Math.max(0, i - 300), i + q.length + 300).replace(/\n/g, '\n  ')}…`);
-    for (const m of t.messages.filter((x) => !x.deleted)) console.log(`${m.author} (${localTime(m.at)}): ${m.text}`);
+    console.log(t.anchor.general ? quoteOf(t) : `quote: "${t.anchor.quote}"`);
+    if (i >= 0 && q) console.log(`context:\n  …${md.slice(Math.max(0, i - 300), i + q.length + 300).replace(/\n/g, '\n  ')}…`);
+    for (const m of t.messages.filter((x) => !x.deleted)) {
+      console.log(`${m.author} (${localTime(m.at)}): ${m.text}`);
+      for (const f of m.files || []) console.log(`  attached ${f.name}: ${path.join(path.dirname(file), f.path)}`); // attachments
+    }
   } else if (cmd === 'reply') {
     // the replying session is recorded automatically (see reply-session.mjs for the lookup order)
     const fi = rest.indexOf('--agent-session'), flag = fi >= 0 ? rest[fi + 1] : '';
     const [threadId, ...words] = fi >= 0 ? rest.filter((_, i) => i !== fi && i !== fi + 1) : rest;
     const who = replySession({ flag, commentsFile: file });
-    applyToFile(file, { op: 'reply', threadId, text: words.join(' '), author: 'claude', ...(who.name ? { agent: { name: who.name } } : {}) });
+    // REPORT_AGENT_VIA=subagent|background: the reply was written by a helper the hub started (subagent of the
+    // session, or a fresh background session); the page signs it "· subagent" / "· background"
+    const via = ['subagent', 'background'].includes(process.env.REPORT_AGENT_VIA) ? { via: process.env.REPORT_AGENT_VIA } : {};
+    // authors: REPORT_AGENT_APP=codex (or another agent in templates/report/authors.js): the reply takes that agent's colour and mark
+    const app = process.env.REPORT_AGENT_APP ? { app: process.env.REPORT_AGENT_APP } : {};
+    applyToFile(file, { op: 'reply', threadId, text: words.join(' '), author: 'claude', ...(who.name ? { agent: { name: who.name, ...(who.sessionId ? { sessionId: who.sessionId } : {}), ...via, ...app } } : {}) });
     console.log(`replied to ${threadId} as ${who.name ? `"${who.name}" (${who.source})` : 'an unknown session (pass --agent-session "<name>")'}`);
   } else if (cmd === 'reanchor') {
     const [threadId, ...q] = rest, quote = q.join(' ').trim();

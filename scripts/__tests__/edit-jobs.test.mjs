@@ -1,6 +1,7 @@
 // Lane 8: Edit with the agent. Jobs, versions, undo, the agent message, the /edits route and the CLI steps.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
@@ -121,6 +122,37 @@ test('server: Edit -> socket wake of your own agent session; message framing; do
   assert.match(fs.readFileSync(path.join(d, 'report.html'), 'utf8'), /ten minutes/, 'undo re-renders the page');
   assert.match(u.versions.at(-1).note, /undo edit/);
   srv.close();
+});
+
+test('server: Edit goes to MY picked agent session (my-agent), and to a renamed one by its session id', async () => {
+  const { hubOp } = await import('../hub-store.mjs');
+  // 1. pick: the report's default is report-agent (pid 1, no socket); I picked "side B" (pid 4242, the fake peer)
+  {
+    const { dir, id, d } = report();
+    hubOp({ op: 'my-agent', id, name: 'side B', sessionId: 'sess-1' }, dir);
+    const p = await fakePeer();
+    const { srv, call } = await hub(dir, [{ name: 'report-agent', sessionId: 'sess-A', status: 'idle', pid: 1 }, { name: 'side B', sessionId: 'sess-1', status: 'idle', pid: 4242 }], { sessionsDir: p.sd, sockDir: p.sk, holdMs: 30 });
+    assert.equal((await call(id)).agent, 'side B');
+    const r = await call(id, { op: 'create', instruction: 'say five minutes', anchor, quote: 'ten minutes' });
+    await new Promise((ok) => setTimeout(ok, 60)); p.srv.close();
+    assert.equal(r.status, 200); assert.equal(r.delivered, 'socket'); assert.equal(r.job.agent, 'side B');
+    assert.match(p.got[1].message.content, /Edit request/);
+    assert.equal(pending(dir, 'report-agent').length, 0, 'nothing went to the default agent');
+    assert.equal(ej.loadJobs(d).jobs.length, 1);
+    srv.close();
+  }
+  // 2. rename: the report's agent was recorded with session id sess-1; the session is now called "renamed agent"
+  {
+    const { dir, id } = report();
+    hubOp({ op: 'owner', id, owner: 'report-agent', ownerSessionId: 'sess-1' }, dir);
+    const p = await fakePeer();
+    const { srv, call } = await hub(dir, [{ name: 'renamed agent', sessionId: 'sess-1', status: 'idle', pid: 4242 }], { sessionsDir: p.sd, sockDir: p.sk, holdMs: 30 });
+    assert.equal((await call(id)).agent, 'renamed agent');
+    const r = await call(id, { op: 'create', instruction: 'add risks', anchor, quote: 'ten minutes' });
+    await new Promise((ok) => setTimeout(ok, 60)); p.srv.close();
+    assert.equal(r.delivered, 'socket'); assert.equal(r.job.agent, 'renamed agent');
+    srv.close();
+  }
 });
 
 test('server: agent session not running -> fix-it message, no job, nothing queued', async () => {

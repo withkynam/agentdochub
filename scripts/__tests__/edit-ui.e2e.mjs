@@ -1,22 +1,24 @@
 // Real-browser check of the selection toolbar + "Edit with the agent" (lane 8). Not part of `node --test`.
 //   PLAYWRIGHT=<path to playwright> node scripts/__tests__/edit-ui.e2e.mjs [shotDir]      (ONLY=1440|2400|390 to run one)
 // Real clicks, drags and keys (page.evaluate only READS positions/state, never acts for the user).
-// Temp store + scratch hub on port 4831. The hub sees a FAKE agent list and fake session sockets (in this process),
+// Temp store + scratch hub on a free port. The hub sees a FAKE agent list and fake session sockets (in this process),
 // so no real agent session is ever reached. Each check is tagged R<n> = the row in ledgers/edit.md.
 import fs from 'node:fs';
 import os from 'node:os';
+import './tmp-clean.mjs'; // removes this run's temp dirs on exit
 import net from 'node:net';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { freePort } from './hub-proc.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium; try { ({ chromium } = require(process.env.PLAYWRIGHT || 'playwright')); } catch { console.error('Playwright not found: set PLAYWRIGHT=<path to the playwright package>'); process.exit(2); }
 const here = path.dirname(fileURLToPath(import.meta.url)), S = path.join(here, '..');
 const SHOTS = process.argv[2] || path.join(os.tmpdir(), 'edit-shots');
-const PORT = 4831, BASE = `http://127.0.0.1:${PORT}/`;
-const WAITPORT = process.env.WAITPORT || '';
+// a port the OS says is free (a fixed one collides when two lanes run this file); kept for the restart check (R13)
+const PORT = await freePort(), BASE = `http://127.0.0.1:${PORT}/`;
 fs.mkdirSync(SHOTS, { recursive: true });
 const results = [];
 const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' - ' + extra : ''}`); };
@@ -38,7 +40,8 @@ function fakePeers() {
 
 async function run(label, viewport, scheme, full) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edit-ui-'));
-  const env = { ...process.env, REPORT_HUB_DIR: dir, REPORT_TZ: 'UTC' };
+  // allow-list: this scratch hub may only reach its own fake sessions (never a real one)
+  const env = { ...process.env, REPORT_HUB_DIR: dir, REPORT_TZ: 'UTC', REPORT_DELIVER_ALLOW: 'release-agent,sleepy-agent,old-agent' };
   const add = (name, md, author) => { const f = path.join(dir, name); fs.writeFileSync(f, md); return execFileSync('node', [path.join(S, 'hub.mjs'), 'add', f, '--author', author], { env, encoding: 'utf8' }).match(/^added (\S+)/)[1]; };
   const id = add('r.md', MD, 'release-agent');
   const idOff = add('off.md', '# Sleepy\n\nThis report belongs to a stopped session.\n', 'sleepy-agent');
@@ -47,7 +50,12 @@ async function run(label, viewport, scheme, full) {
   const agents = path.join(dir, 'agents.json');
   fs.writeFileSync(agents, JSON.stringify([{ name: 'release-agent', sessionId: 'sess-4242', status: 'idle', pid: 4242 }, { name: 'sleepy-agent', sessionId: 'sess-off', status: 'stopped' }, { name: 'old-agent', sessionId: 'sess-4343', status: 'idle', pid: 4343 }]));
   const peers = await fakePeers();
-  const startHub = async () => { const p = spawn('node', [path.join(S, 'serve-report.mjs'), '--hub', '--port', String(PORT), '--agents-file', agents, '--sessions-dir', peers.sd], { env, stdio: 'ignore' }); if (WAITPORT) execFileSync('zsh', [WAITPORT, String(PORT)]); else for (let i = 0; i < 80; i++) { try { await fetch(BASE + 'hub.json'); break; } catch { await sleep(100); } } return p; };
+  const startHub = async () => { const p = spawn('node', [path.join(S, 'serve-report.mjs'), '--hub', '--port', String(PORT), '--agents-file', agents, '--sessions-dir', peers.sd], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    // ready = THIS child printed its ready line (never "something answers on the port")
+    let out = '', gone = false; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('exit', () => { gone = true; });
+    for (let i = 0; i < 150 && !gone && !out.includes(`report hub: ${BASE}`); i++) await sleep(100);
+    if (!out.includes(`report hub: ${BASE}`)) { p.kill(); throw new Error(`the scratch hub did not start on ${PORT}: ${out.slice(-200)}`); }
+    return p; };
   let srv = await startHub();
   const cli = (...a) => execFileSync('node', [path.join(S, 'hub.mjs'), ...a], { env, encoding: 'utf8' });
   const jobsOf = (rid) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'reports', rid, 'edits.json'), 'utf8')).jobs; } catch { return []; } };
@@ -167,6 +175,9 @@ async function run(label, viewport, scheme, full) {
     check(`R8e ${label}: Done · Undo in the card, the change shows and flashes, no shimmer left`, doneOk && await fr.evaluate(() => /five minutes/.test(document.querySelector('main.doc').textContent) && !document.querySelector('.ed-busy') && [...document.querySelectorAll('.ed-flash')].some((e) => /five minutes/.test(e.textContent))), await cardText(fr));
     const near = await fr.evaluate(() => { const c = [...document.querySelectorAll('.edcard')].find((x) => /Done/.test(x.textContent)), p = [...document.querySelectorAll('main.doc p')].find((x) => /five minutes/.test(x.textContent)); if (!c || !p) return 'missing'; const a = c.getBoundingClientRect(), b = p.getBoundingClientRect(); return Math.min(Math.abs(a.bottom - b.top), Math.abs(a.top - b.bottom)); });
     check(`R8f ${label}: the Done card sits at the changed text (not at the screen bottom)`, typeof near === 'number' && near < 30, String(near));
+    const oneCard = () => fr.evaluate((jid) => ({ forJob: document.querySelectorAll(`.edcard[data-job="${jid}"]`).length, editing: [...document.querySelectorAll('.edcard')].filter((c) => /Claude is editing/.test(c.textContent)).length }), j1.id);
+    const oc1 = await oneCard(); await sleep(2500); const oc2 = await oneCard();
+    check(`R8g ${label}: after done there is exactly one card for the job and no "Claude is editing" card (checked twice, 2.5 s apart)`, oc1.forJob === 1 && oc1.editing === 0 && oc2.forJob === 1 && oc2.editing === 0, JSON.stringify([oc1, oc2]));
     if (full) check(`R16 ${label}: tab closed mid-edit, new tab shows Done`, doneOk);
     await shot(page, '04-done');
     // R9 undo

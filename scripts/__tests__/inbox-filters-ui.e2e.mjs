@@ -3,6 +3,7 @@
 // Temp store + hub on a free port from the OS. The hub runs as Alice; Bob and Carol write comments as themselves.
 import fs from 'node:fs';
 import os from 'node:os';
+import './tmp-clean.mjs'; // removes this run's temp dirs on exit
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -42,7 +43,10 @@ async function run(label, viewport, scheme) {
   const hp = await startHub(S, st.env), srv = hp.srv;
   BASE = hp.base;
   try {
-    for (const id of [a, b]) await fetch(BASE + 'needs-you', { method: 'POST', body: JSON.stringify({ op: 'opened', id }) });
+    for (const id of [a, b]) {
+      const r = await fetch(BASE + 'needs-you', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'opened', id }) });
+      if (!r.ok) throw new Error(`setup: marking ${id} opened failed (${r.status})`); // a silent setup failure once hid behind passing checks
+    }
     const browser = await chromium.launch();
     const page = await browser.newPage({ viewport, colorScheme: scheme });
     const errs = []; page.on('pageerror', (e) => errs.push(e.message));

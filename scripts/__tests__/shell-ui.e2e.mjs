@@ -55,7 +55,9 @@ const srv = http.createServer((req, res) => {
   let p = decodeURIComponent(u.pathname.replace(/^\/reports-hub\/?/, '')) || 'index.html';
   const f = path.join(site, p);
   if (!f.startsWith(site) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('not found'); }
-  res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
+  // like GitHub Pages: every file is sent with Access-Control-Allow-Origin: * (the sandboxed report frame has an
+  // opaque origin, so its module imports are CORS requests)
+  res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'access-control-allow-origin': '*' });
   res.end(fs.readFileSync(f));
 });
 await new Promise((r) => srv.listen(port, '127.0.0.1', r));
@@ -71,11 +73,18 @@ async function newPage(browser, viewport, scheme) {
     if (mode === 'offline') return route.abort('internetdisconnected');
     const h = r.headers();
     if (mode === 'bad-token' || h.authorization === 'Bearer bad') return route.fulfill({ status: 401, contentType: 'application/json', body: '{"message":"Bad credentials"}' });
-    const out = await gh.fetch(r.url(), { method: r.method(), headers: h, body: r.postData() || undefined });
-    const body = Buffer.from(await out.arrayBuffer());
-    const headers = {}; out.headers.forEach((v, k) => { headers[k] = v; });
-    return route.fulfill({ status: out.status, headers: { ...headers, 'access-control-allow-origin': '*' }, body });
+    try {
+      const out = await gh.fetch(r.url(), { method: r.method(), headers: h, body: r.postData() || undefined });
+      const body = Buffer.from(await out.arrayBuffer());
+      const headers = {}; out.headers.forEach((v, k) => { headers[k] = v; });
+      return await route.fulfill({ status: out.status, headers: { ...headers, 'access-control-allow-origin': '*' }, body });
+    } catch (e) { // a fake-GitHub failure must show, never leave the request hanging
+      requests.push({ url: r.url(), method: 'ERROR', body: String(e && e.message) });
+      return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: String(e && e.message) }) }).catch(() => {});
+    }
   });
+  // GitHub avatars: a local face image (no network)
+  await ctx.route('https://avatars.githubusercontent.com/**', (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#2f9e75"/><circle cx="20" cy="16" r="7" fill="#f3d2b5"/></svg>' }));
   const page = await ctx.newPage();
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
   return { ctx, page, errs };
@@ -124,26 +133,35 @@ async function run(label, viewport, scheme) {
   await shot(page, `${L}-03-list`);
   // 4. open the report: content + the private image through the API
   await page.click(`#list a[href="r.html?id=${id}"]`);
-  await page.waitForSelector('text=Intro line with a picture', { timeout: 10000 }).catch(() => {});
-  check(`${L}: the report opens from the private repo`, await page.isVisible('text=Some risk here'));
-  await page.waitForFunction(() => { const i = document.querySelector('img[data-hub-asset]'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(() => {});
-  const img = await page.$eval('img[data-hub-asset]', (i) => ({ src: i.src.slice(0, 5), w: i.naturalWidth })).catch(() => ({}));
+  // the report runs in a sandboxed frame (no same origin: it cannot read the token)
+  const rf = async () => { await page.waitForSelector('#report-frame', { timeout: 10000 }).catch(() => {}); const h = await page.$('#report-frame'); return h ? h.contentFrame() : page.mainFrame(); };
+  let F = await rf();
+  await F.waitForSelector('text=Intro line with a picture', { timeout: 10000 }).catch(() => {});
+  check(`${L}: the report opens from the private repo`, await F.isVisible('text=Some risk here'));
+  const sandbox = await page.$eval('#report-frame', (f) => f.getAttribute('sandbox')).catch(() => '');
+  const frameTok = await F.evaluate(() => { try { return localStorage.getItem('hub.gh.token'); } catch (e) { return 'blocked:' + e.name; } });
+  check(`${L}: the report frame is sandboxed without same origin and cannot read the token`, /allow-scripts/.test(sandbox) && !/allow-same-origin/.test(sandbox) && frameTok !== TOKEN, `${sandbox} | ${frameTok}`);
+  await F.waitForFunction(() => { const i = document.querySelector('img[data-hub-asset]'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(() => {});
+  const img = await F.$eval('img[data-hub-asset]', (i) => ({ src: i.src.slice(0, 5), w: i.naturalWidth })).catch(() => ({}));
   check(`${L}: the report image loads through the API`, img.src === 'blob:' && img.w > 0, JSON.stringify(img));
   await shot(page, `${L}-04-report`);
   // 5. reply in the thread by clicking and typing (desktop: the comments column is on screen)
   if (!(viewport.width < 900)) {
     const before = gh.log.filter((x) => x.method === 'PUT').length;
-    await page.click('button.rlink');
-    const ta = page.locator('.rin textarea[placeholder="Reply…"]').first();
+    await F.click('button.rlink');
+    const ta = F.locator('.rin textarea[placeholder="Reply…"]').first();
     await ta.fill('Checked from the web app');
-    const send = page.locator('.rin button.pri', { hasText: 'Reply' }).first();
+    const send = F.locator('.rin button.pri', { hasText: 'Reply' }).first();
     await send.dblclick(); // double click on purpose: still one op
-    await page.waitForFunction(() => /Saved/.test((document.querySelector('#hub-gh-bar .msg') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+    await F.waitForFunction(() => /Saved/.test((document.querySelector('#hub-gh-bar .msg') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
     await sleep(800);
     const puts = gh.log.filter((x) => x.method === 'PUT').length - before;
     check(`${L}: reply saved to the repo as one op file (double click = one)`, puts === 1, `${puts} PUT`);
-    check(`${L}: bar says it is saved`, /Saved — on GitHub now/.test(await page.textContent('#hub-gh-bar .msg')));
-    check(`${L}: the reply shows in the thread`, await page.isVisible('text=Checked from the web app'));
+    check(`${L}: bar says it is saved`, /Saved — on GitHub now/.test(await F.textContent('#hub-gh-bar .msg')));
+    check(`${L}: the reply shows in the thread`, await F.isVisible('text=Checked from the web app'));
+    // who-did-what: a teammate's comment shows the teammate, my own web reply shows "You"
+    const authors = await F.$$eval('.who', (w) => w.map((x) => x.textContent.trim()));
+    check(`${L}: a teammate's comment shows their name (not "You"); my reply shows "You"`, authors.includes('Alice Ng') && authors.includes('You') && authors.filter((a) => a === 'You').length === 1, JSON.stringify(authors));
     await shot(page, `${L}-05-replied`);
   }
   // 6. back button -> the list again
@@ -151,8 +169,32 @@ async function run(label, viewport, scheme) {
   check(`${L}: back returns to the list`, await page.isVisible(`#list a[href="r.html?id=${id}"]`));
   // 7. deep link straight to a report (cold), signed in
   await page.goto(`${BASE}r.html?id=${id}`);
-  await page.waitForSelector('text=Some risk here', { timeout: 10000 }).catch(() => {});
-  check(`${L}: a cold deep link opens the report`, await page.isVisible('text=Some risk here'));
+  F = await rf();
+  await F.waitForSelector('text=Some risk here', { timeout: 10000 }).catch(() => {});
+  check(`${L}: a cold deep link opens the report`, await F.isVisible('text=Some risk here'));
+  const barMsg = await F.textContent('#hub-gh-bar .msg');
+  check(`${L}: signed in, the bar never says "Read-only." (loading, then live)`, !/Read-only/.test(barMsg), barMsg);
+  // (each fake-GitHub request runs git; on a busy machine the live load can take 10-20 s)
+  await F.waitForFunction(() => /· live$/.test((document.querySelector('#hub-gh-bar .msg') || {}).textContent || ''), null, { timeout: 30000 }).catch(() => {});
+  check(`${L}: the live version loads (comments in)`, /Signed in as octo · live/.test(await F.textContent('#hub-gh-bar .msg')), `${await F.textContent('#hub-gh-bar .msg')} | last requests: ${requests.slice(-6).map((r) => r.method + ' ' + r.url.replace('https://api.github.com', '')).join(' ; ')}`);
+  // 7b. Sign out from the report's bar (inside the frame): inline (red), Cancel / Esc keep you in; confirm makes the
+  //     shell forget the token and go back to its sign-in screen
+  const barBtn = '#hub-gh-bar .signin', tok = () => page.evaluate(() => localStorage.getItem('hub.gh.token'));
+  await F.waitForFunction(() => /Sign out/.test((document.querySelector('#hub-gh-bar .signin') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  await F.click(barBtn);
+  const barRed = await F.$eval('#hub-gh-bar .iui-ok', (b) => getComputedStyle(b).backgroundColor).catch(() => '');
+  check(`${L}: report bar Sign out asks inline, red button`, /Sign out\? This browser forgets your GitHub token\./.test(await F.textContent('#hub-gh-bar').catch(() => '')) && barRed === 'rgb(217, 45, 32)', barRed);
+  await shot(page, `${L}-07b-bar-signout-confirm`);
+  await F.click('#hub-gh-bar .iui-cancel');
+  check(`${L}: report bar Sign out - Cancel keeps you signed in`, (await tok()) === TOKEN && /Sign out/.test(await F.textContent(barBtn)));
+  await F.click(barBtn); await page.keyboard.press('Escape');
+  check(`${L}: report bar Sign out - Esc keeps you signed in`, (await tok()) === TOKEN && !(await F.$('#hub-gh-bar .iui-line')));
+  await F.click(barBtn); await F.click('#hub-gh-bar .iui-ok');
+  await page.waitForSelector('#signin', { timeout: 8000 }).catch(() => {});
+  check(`${L}: report bar Sign out - confirmed: token gone, back at the sign-in screen`, !(await tok()) && (await page.isVisible('#signin')));
+  await shot(page, `${L}-07c-bar-signed-out`);
+  await signIn(page); await page.waitForSelector('#list a[href^="r.html"]', { timeout: 10000 }).catch(() => {});
+  check(`${L}: signing in again works`, (await tok()) === TOKEN);
   // 8. a report that is not in the repo: plain words + a way back
   await page.goto(`${BASE}r.html?id=gone-1234`);
   await page.waitForSelector('#msg.err', { timeout: 8000 }).catch(() => {});

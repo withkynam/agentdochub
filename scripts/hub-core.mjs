@@ -144,7 +144,8 @@ function ownerWhere(r, op) {
   if (op.ownerPerson && typeof op.ownerPerson === 'object') r.ownerPerson = { login: String(op.ownerPerson.login || '').slice(0, 60), name: String(op.ownerPerson.name || '').slice(0, 120), email: String(op.ownerPerson.email || '').slice(0, 200) };
 }
 // Personal ops: kept out of the shared log (each teammate has their own pins / opened / handled).
-export const isPersonal = (op) => !!op && (['pin', 'unpin', 'opened', 'handled', 'unhandled'].includes(op.op) || (op.op === 'move' && !!op.pinned));
+// my-agent = this person's own pick of the agent session for a report (personal: never synced to teammates)
+export const isPersonal = (op) => !!op && (['pin', 'unpin', 'opened', 'handled', 'unhandled', 'my-agent', 'my-fork'].includes(op.op) || (op.op === 'move' && !!op.pinned));
 
 // Pure: apply one op to a hub object. op._fid = ids for folders the op creates (replayable).
 export function applyHub(h, op) {
@@ -168,7 +169,23 @@ function applyHubInner(h, op) {
       return h;
     }
     case 'rename': findR(h, op.id).title = String(op.title); return h;
-    case 'owner': { const r = findR(h, op.id); delete r.ownerMachine; delete r.ownerPerson; if (op.owner) { r.owner = String(op.owner).slice(0, 120); ownerWhere(r, op); } else delete r.owner; return h; }
+    case 'owner': {
+      const r = findR(h, op.id);
+      // a rename of the same session (same ownerSessionId) only updates the name; where/who stays
+      // (also used once to record the session id of an owner set by name only)
+      if (op.rename && op.ownerSessionId && op.owner && (!r.ownerSessionId || r.ownerSessionId === op.ownerSessionId)) { r.owner = String(op.owner).slice(0, 120); r.ownerSessionId = String(op.ownerSessionId).slice(0, 80); return h; }
+      delete r.ownerMachine; delete r.ownerPerson; delete r.ownerSessionId;
+      if (op.owner) { r.owner = String(op.owner).slice(0, 120); if (op.ownerSessionId) r.ownerSessionId = String(op.ownerSessionId).slice(0, 80); ownerWhere(r, op); } else delete r.owner;
+      return h;
+    }
+    case 'my-agent': {
+      const r = findR(h, op.id);
+      if (op.name) r.myAgent = { name: String(op.name).slice(0, 120), ...(op.sessionId ? { sessionId: String(op.sessionId).slice(0, 80) } : {}) }; else delete r.myAgent;
+      return h;
+    }
+    // my-fork = this person's "Keep <agent>'s chat clean" switch for a report (personal): hub work runs in a background
+    // subagent of the agent session (mode 'subagent', the default) or in a fork of it (mode 'fork'). Off = straight in.
+    case 'my-fork': { const r = findR(h, op.id); if (op.on) r.myFork = op.mode === 'fork' || op.mode === 'background' ? op.mode : 'subagent'; else delete r.myFork; return h; }
     case 'icon': { const r = findR(h, op.id); if (op.icon) r.icon = String(op.icon).slice(0, 8); else delete r.icon; return h; }
     case 'folder-icon': { const f = findF(h, op.id); if (op.icon) f.icon = String(op.icon).slice(0, 8); else delete f.icon; return h; }
     case 'move': {

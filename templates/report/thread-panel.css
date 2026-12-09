@@ -1,0 +1,42 @@
+/* ---- lane 3: Expand thread panel (replaces the comments column) + See more ---- */
+html.tx aside.margin>:not(#tpanel){display:none!important}
+/* a new comment started while a thread is expanded: its box shows over the panel, at the selection */
+html.tx aside.margin>#composer:not([hidden]){display:block!important;z-index:20}
+#tpanel{position:sticky;top:60px;display:flex;flex-direction:column;max-height:calc(100vh - 76px);min-height:min(520px,calc(100vh - 76px));padding:4px 0 8px 12px;background:var(--bg);color:var(--fg);box-sizing:border-box}
+html.in-hub #tpanel{top:8px;max-height:calc(100vh - 16px)}
+#tpanel[hidden]{display:none}
+/* motion: the slide timing lives in report/motion.css (tokens); only the keyframes stay here */
+@keyframes tpIn{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
+@keyframes tpOut{from{transform:none;opacity:1}to{transform:translateX(28px);opacity:0}}
+@media (prefers-reduced-motion:reduce){#tpanel.in,#tpanel.out{animation:none}}
+#tpanel .tp-head{display:flex;align-items:center;gap:8px;padding:8px 0}
+#tpanel .tp-title{font-size:12px;color:var(--mut)}
+#tpanel .tp-back{min-height:32px}
+#tpanel .tp-quote{display:block;width:100%;text-align:left;font:inherit;font-size:14px;line-height:1.45;color:var(--fg);background:none;border:0;border-left:3px solid var(--swatch);padding:4px 0 4px 10px;margin:0 0 12px;cursor:pointer;border-radius:0}
+#tpanel .tp-quote:hover{background:var(--dir)}#tpanel .tp-quote:focus-visible{outline:2px solid var(--facc,var(--acc));outline-offset:2px}
+#tpanel .tp-body{flex:1;overflow:auto;overscroll-behavior:contain;padding-right:4px}
+#tpanel .th{position:static!important;top:auto!important;margin:0;box-shadow:none!important;border:none!important;padding:0!important;background:none!important}
+#tpanel .th>.thh{justify-content:flex-end}#tpanel .th>.thh .q{display:none}#tpanel .tp-card .xpb{display:none}
+#tpanel .msg{padding:10px 0;border-bottom:1px solid var(--sdiv,var(--bd))}#tpanel .msg .tx{font-size:14.5px;line-height:1.55}
+#tpanel .rlink{display:none!important}#tpanel .tp-foot .rin{display:block!important}
+#tpanel .tp-foot{flex:none;padding-top:8px;border-top:1px solid var(--sdiv,var(--bd))}#tpanel .tp-foot .rin{margin:0}
+#tpanel .rin.big textarea{min-height:96px;max-height:40vh;font-size:15px}
+@media (max-width:1100px){#tpanel{position:fixed;inset:0;z-index:80;width:auto!important;max-height:none;min-height:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-radius:0}}
+/* Expand button on each card (icon only, like the reference: arrows; tooltip + aria-label "Expand") */
+.th .xpb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* Collapse threads: one compact row per thread */
+.th .clb svg,.th .cchev svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#tpanel .clb{display:none}
+#threads .th.collapsed{padding:0!important}
+.th.collapsed .crow{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 10px;border:0;background:none;color:var(--fg);font:inherit;font-size:13px;text-align:left;cursor:pointer;border-radius:inherit}
+.th.collapsed .crow:hover{background:var(--shov,var(--dir))}.th.collapsed .crow:focus{outline:none}.th.collapsed .crow:focus-visible{outline:2px solid var(--facc,var(--acc));outline-offset:-2px}
+.th.collapsed .cq{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th.collapsed .cmeta{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--mut)}
+.th.collapsed .cchev{flex:none;display:inline-flex;color:var(--mut)}
+.th.collapsed .cdot{flex:none;width:8px;height:8px;border-radius:50%}/* authors: its colour is in report/authors.css */
+#threads .th.collapsed.unread{border-left-width:1px!important}#threads .th.collapsed.unread .thh::after{display:none}
+.callx{display:inline-flex;margin-left:auto}.callx .cab{font-size:12px;min-height:28px;padding:0 6px;color:var(--mut);white-space:nowrap}.callx .cab:hover{color:var(--fg)}.callx .cab[hidden]{display:none}
+/* See more: long comments clamp to ~6 lines in the column */
+.th .msg .tx.clamp{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.th .seemore{font:inherit;font-size:12.5px;font-weight:600;background:none;border:0;color:var(--acc);padding:2px 0;margin:2px 0 0;cursor:pointer;border-radius:4px}
+.th .seemore:focus{outline:none}.th .seemore:focus-visible{outline:2px solid var(--facc,var(--acc));outline-offset:2px}

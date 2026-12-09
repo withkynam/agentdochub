@@ -3,6 +3,7 @@
 //   node highlights.mjs list    <highlights.json> [--color yellow|green|blue|pink|purple] [--all]   (report order, by section)
 //   node highlights.mjs remove  <highlights.json> <id>    (soft: kept in the file and the log)
 //   node highlights.mjs restore <highlights.json> <id>
+//   node highlights.mjs reanchor <highlights.json> <id> "<new quote>"   (point a highlight that lost its place at new text)
 import fs from 'node:fs';
 import path from 'node:path';
 import { load, applyToFile, ordered, COLORS } from './highlights-store.mjs';
@@ -37,7 +38,7 @@ export function listLines(file, { color, all = false } = {}) {
       const t = headings.find((x) => x.id === sec);
       out.push(`## ${t ? t.text : sec || '(intro)'}  #${sec || '-'}`);
     }
-    out.push(`[${h.id}] ${h.color}${h.deleted ? ' (removed)' : ''}${h.threadId ? `  note: thread ${h.threadId}` : ''}${h.context ? `  ${h.context}` : ''}`);
+    out.push(`[${h.id}] ${h.color}${h.deleted ? ' (removed)' : ''}${h.detached ? '  LOST ITS PLACE (its text is gone: reanchor or remove it)' : ''}${h.threadId ? `  note: thread ${h.threadId}` : ''}${h.context ? `  ${h.context}` : ''}`);
     out.push(`  "${one(h.anchor.quote, 200)}"`);
   }
   return out;
@@ -46,7 +47,7 @@ export function listLines(file, { color, all = false } = {}) {
 if (isMain(import.meta.url)) {
   const [cmd, file, ...rest] = process.argv.slice(2);
   const die = (m) => { console.error(m); process.exit(2); };
-  if (!cmd || !file) die('usage: highlights.mjs list|remove|restore <highlights.json> ...');
+  if (!cmd || !file) die('usage: highlights.mjs list|remove|restore|reanchor <highlights.json> ...');
   try {
     if (cmd === 'list') {
       const ci = rest.indexOf('--color');
@@ -54,6 +55,22 @@ if (isMain(import.meta.url)) {
     } else if (cmd === 'remove' || cmd === 'restore') {
       applyToFile(file, { op: cmd, id: rest[0] });
       console.log(`${cmd === 'remove' ? 'removed' : 'restored'} ${rest[0]}`);
+    } else if (cmd === 'reanchor') {
+      // point a highlight that lost its place (or moved) at new text in the report
+      const [id, ...q] = rest, quote = q.join(' ').trim();
+      if (!id || !quote) die('usage: highlights.mjs reanchor <highlights.json> <id> "<new quote>"');
+      const h = load(file).highlights.find((x) => x.id === id && !x.deleted);
+      if (!h) die(`No highlight ${id} in ${file}. List them with: highlights.mjs list ${file}`);
+      const { md } = reportOutline(file);
+      if (!md) die('Could not find the report text (report.md next to the highlights file). Re-attach it from the page instead: Highlights view, Re-attach, select the new text.');
+      const { modelForMarkdown, anchorFor } = await import('./reanchor.mjs');
+      const { findAnchor } = await import('./anchor.mjs');
+      const model = modelForMarkdown(md);
+      const r = findAnchor(model.text, { headingId: h.anchor.headingId, quote, prefix: '', suffix: '' }, model.secs);
+      if (!r) die(`"${quote}" is not in the report text. Copy the exact words from the report (or close words; 80% match is enough) and try again.`);
+      const a = anchorFor(model, r);
+      applyToFile(file, { op: 'reanchor', id, anchor: a });
+      console.log(`re-anchored ${id} to "${a.quote}"${r.fuzzy ? ' (closest match)' : ''}`);
     } else die(`unknown command ${cmd}`);
   } catch (e) {
     die(e.message);

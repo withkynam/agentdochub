@@ -75,17 +75,20 @@ export function changedText(a, b) {
 }
 
 // ---------- jobs ----------
-export function createJob(reportDir, { kind = 'edit', instruction, anchor, quote, context = '', requester = 'you', agent }) {
+export function createJob(reportDir, { kind = 'edit', instruction, anchor, quote, context = '', requester = 'you', agent, agentSessionId }) {
   if (!['edit', 'extend', 'auto'].includes(kind)) throw new Error('kind must be edit | extend | auto');
   if (!String(instruction || '').trim()) throw new Error('say what should change');
   if (!agent) throw new Error('no agent session to send this to');
   const before = saveVersion(reportDir, { by: requester, note: 'before edit' });
   const now = new Date().toISOString();
-  return saveJob(reportDir, { id: 'e' + crypto.randomBytes(4).toString('hex'), kind, instruction: String(instruction).trim().slice(0, 4000), anchor: anchor || null, quote: String(quote || (anchor && anchor.quote) || '').slice(0, 2000), context: String(context || '').slice(0, 200), requester, agent, state: 'queued', reason: '', steps: [], at: now, updatedAt: now, before, after: null, changed: [] });
+  return saveJob(reportDir, { id: 'e' + crypto.randomBytes(4).toString('hex'), kind, instruction: String(instruction).trim().slice(0, 4000), anchor: anchor || null, quote: String(quote || (anchor && anchor.quote) || '').slice(0, 2000), context: String(context || '').slice(0, 200), requester, agent, ...(agentSessionId ? { agentSessionId: String(agentSessionId).slice(0, 80) } : {}), state: 'queued', reason: '', steps: [], at: now, updatedAt: now, before, after: null, changed: [] });
 }
-export function setState(reportDir, id, state, { reason = '', step = null } = {}) {
+export function setState(reportDir, id, state, { reason = '', step = null, fork = null, subagent = false, background = false } = {}) {
   const j = getJob(reportDir, id);
   if (!j) throw new Error(`no edit job ${id}`);
+  if (background) j.background = true; // a fresh background session (named in j.fork) makes the edit
+  if (subagent) j.subagent = true; // a background subagent of the agent session makes the edit
+  if (fork) { j.fork = String(fork).slice(0, 200); j.forkOf = j.agent; } // the edit runs in a fork of the agent session
   if (!isActive(j) && state !== j.state && !(j.state === 'failed' && state === 'editing')) return j; // done/failed stay put (a late "received" must not undo "done")
   if (j.state === 'editing' && (state === 'received' || state === 'queued' || state === 'offline')) state = 'editing';
   j.reason = reason || (state === j.state ? j.reason : ''); j.state = state; j.updatedAt = new Date().toISOString();
@@ -134,7 +137,7 @@ export function jobMessage(job, { reportId, title, mdPath, hubCli: cli, heading 
     `You may read files and use your normal tools, but the ONLY file you write is ${mdPath}. Keep the report's markdown style; keep everything else unchanged.`,
     `1. ${node} ${hubCli} progress ${reportId} ${job.id} "Reading the report"   (send a few short steps as you go; they show live in the page)`,
     `2. Edit ${mdPath}.`,
-    `3. ${node} ${hubCli} update ${reportId} --job ${job.id}   (re-renders the report and marks the edit done)`,
+    `3. ${node} ${hubCli} update ${reportId} --job ${job.id} --note "<heading of the section you changed>: <what changed, one line>"   (re-renders the report and marks the edit done; one --note per changed section, shown to the user as your update note)`,
     `If you cannot do it: ${node} ${hubCli} progress ${reportId} ${job.id} --fail "why"`,
   ].join('\n');
 }

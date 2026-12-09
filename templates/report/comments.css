@@ -1,0 +1,136 @@
+/* comments */
+mark.cm{background:var(--mark);color:inherit;border-bottom:2px solid var(--swatch);cursor:pointer;border-radius:2px;padding:0}
+mark.cm.res{background:transparent;border-bottom:1px dashed var(--bd)}
+mark.cm.flash{outline:2px solid var(--acc)}
+/* the text a new comment is being written about (box open, not saved yet): anchor colour + dashed underline */
+.cm-pend-blk{outline:2px dashed;outline-offset:4px;border-radius:6px}/* authors: its colour, and the ::highlight(cm-pending) look, are in report/authors.css */
+#cbtn{position:absolute;z-index:40;display:none;box-shadow:var(--shadow)}
+aside.margin{position:relative;padding-top:28px}
+.mhead{position:sticky;top:60px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut);background:var(--bg);padding:6px 0}
+.mhead label{display:flex;gap:6px;align-items:center;cursor:pointer}
+#threads{position:relative}
+.th{position:absolute;left:0;right:0;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);font-size:13.5px}/* motion: a moved card slides by transform (comments.js place) */
+.th.res{opacity:.65}.th.act{border-color:var(--acc)}.th.orph{border-style:dashed}
+.th .q{font-size:12px;color:var(--mut);border-left:3px solid var(--swatch);padding-left:8px;margin-bottom:8px;max-height:3.2em;overflow:hidden;cursor:pointer}
+.msg .who{font-weight:600;font-size:12.5px}.msg .who.claude{color:var(--acc)}.msg .at{color:var(--mut);font-size:11.5px;margin-left:6px}
+.msg .tx{white-space:pre-wrap;word-wrap:break-word;margin-top:2px}
+.msg .acts{display:flex;gap:2px;margin-left:-6px}
+#composer .th{box-shadow:0 0 0 2px var(--facc),var(--shadow)!important}#composerX{width:100%;font:inherit;font-size:16px;min-height:64px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);resize:vertical}
+.row{display:flex;gap:6px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
+.empty{font-size:13px;color:var(--mut);padding:8px 0}
+.mhead>*{white-space:nowrap}.nav{display:inline-flex;align-items:center;gap:2px;font-variant-numeric:tabular-nums}.nav #cpos{min-width:42px;text-align:center}.thh{display:flex;gap:6px;align-items:flex-start}.thh .q{flex:1;margin-bottom:6px}
+.ib{flex:none;width:28px;height:28px;border:none;border-radius:14px;background:none;color:var(--mut);cursor:pointer;font-size:15px;line-height:28px;padding:0}.ib:hover{background:var(--dir);color:var(--acc)}
+.msg{position:relative;margin:8px 0 10px}.mh{display:flex;align-items:center;gap:8px}.nm{flex:1;line-height:1.2}
+.av{flex:none;width:26px;height:26px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;background:var(--c3)}
+.nm .who{display:block;font-weight:600;font-size:13px}.nm .who.claude{color:inherit}.nm .at{display:block;margin:0;font-size:11.5px;color:var(--mut)}
+.msg .tx{margin:4px 0 0 34px}
+.menu{position:absolute;right:0;top:30px;z-index:8;background:var(--card);border:1px solid var(--bd);border-radius:8px;box-shadow:var(--shadow);padding:4px;min-width:110px}
+.mi{display:block;width:100%;text-align:left;border:none;background:none;color:var(--fg);font:inherit;font-size:13px;padding:6px 10px;border-radius:6px;cursor:pointer}.mi:hover{background:var(--dir)}
+.rin textarea{display:block;width:100%;font:inherit;font-size:14px;line-height:1.4;min-height:36px;padding:8px 12px;border:1px solid var(--bd);border-radius:18px;background:var(--bg);color:var(--fg);resize:none;overflow:hidden}
+.rin textarea:focus{outline:none;border-color:var(--acc)}.rin .row{display:none;margin-top:6px}.rin .btn{min-height:32px}
+.msg .rin{margin:6px 0 0 34px}
+@media (max-width:900px){.rin textarea{font-size:16px}}
+#scrim{display:none}#closeSheet{display:none}
+figure.chart,main.doc p>img,.blk-host{position:relative}.blk-c{position:absolute;top:8px;right:8px;z-index:3;font:inherit;font-size:12px;min-height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--bd);background:var(--card);color:var(--mut);cursor:pointer;opacity:0;transition:opacity .15s}figure.chart:hover>.blk-c,.blk-host:hover>.blk-c,.blk-c:focus{opacity:1}@media (hover:none){.blk-c{opacity:.85}}.blk-c:hover{color:var(--acc);border-color:var(--acc)}.blk-badges{position:absolute;top:8px;right:96px;z-index:3;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:60%}.blk-badges mark.cm-blk{position:static!important}
+.sech{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--mut);padding:2px 2px 0;cursor:pointer;position:absolute;left:0;right:0;border-top:1px solid var(--bd);opacity:.85}.sech .sn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sech .sc{flex:none;font-variant-numeric:tabular-nums}.sech:hover{opacity:1;color:var(--fg)}
+@media (max-width:1100px){.sech{position:static;margin:14px 0 4px}}
+.viz-out .mark-rect path,.viz-out .mark-symbol path,.viz-out .mark-arc path,.viz-out .node{cursor:pointer}
+mark.cm-blk{position:absolute;top:8px;right:96px;z-index:3;padding:2px 8px;border-radius:7px;font-size:12px;cursor:pointer;background:var(--mark);color:var(--markf)}mark.cm-blk.res{background:transparent;border:1px dashed var(--bd)}
+
+@media (max-width:1380px) and (min-width:1101px){.layout{grid-template-columns:minmax(0,760px) var(--cmw,300px);gap:32px}#outlineBtn{display:inline-block}
+ nav.outline{position:fixed;top:52px;left:12px;width:300px;z-index:25;max-height:75vh;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:12px 8px 20px;box-shadow:var(--shadow);display:none}nav.outline.open{display:block}}
+@media (max-width:1100px){.layout{grid-template-columns:240px minmax(0,760px);gap:32px}aside.margin{position:fixed;left:0;right:0;bottom:0;z-index:50;max-height:70vh;overflow:auto;background:var(--bg);border-top:1px solid var(--bd);border-radius:14px 14px 0 0;padding:0 16px 24px;box-shadow:0 -8px 30px rgba(0,0,0,.18);transform:translateY(105%);transition:transform .25s}
+ aside.margin.open{transform:none}aside.margin.peek{max-height:38vh}#closeSheet{display:inline-block}.mhead{top:0;padding-top:12px}.th{position:static;margin:10px 0}#scrim.open{display:block;position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.25)}#scrim.open.peek{display:none}}
+@media (max-width:900px){.layout{display:block;padding:0 16px}#outlineBtn{display:inline-block}
+ nav.outline{position:fixed;top:52px;left:0;right:0;z-index:25;max-height:70vh;background:var(--bg);border-bottom:1px solid var(--bd);padding:12px 8px 20px;box-shadow:var(--shadow);display:none}nav.outline.open{display:block}
+ main.doc{padding-top:16px}.hero h1{font-size:25px}.hl{display:none}.top .t{font-size:13px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.top,nav.outline,aside.margin,#cbtn{display:none!important}.layout{display:block}.tbl{max-height:none;overflow:visible}}
+.viz-out{width:100%}.viz-on>.v-wide,.viz-on>.v-narrow,.viz-on>.donut,.viz-on>.hscroll,.viz-on>.legend,.viz-on>svg.spark{display:none!important}.viz-out svg{max-width:100%;height:auto}.chart-graph .viz-out,.chart-flow .viz-out,.chart-timeline .viz-out{overflow-x:auto;text-align:center}.vega-embed{width:100%}.vega-embed summary{display:none}
+:root{--sbg:#ebe6f8;--sfg:#2a2340;--smut:#6b6386;--shov:rgba(90,60,180,.08);--ssel:#ffffff;--sdiv:rgba(90,60,180,.16);--facc:#7b5cf0;--facc2:#9a82f7}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--sbg:#2b2640;--sfg:#eeeaf8;--smut:#a39cbd;--shov:rgba(255,255,255,.07);--ssel:rgba(255,255,255,.14);--sdiv:rgba(255,255,255,.12);--facc:#7c5cff;--facc2:#a48cff}}
+:root[data-theme="dark"]{--sbg:#2b2640;--sfg:#eeeaf8;--smut:#a39cbd;--shov:rgba(255,255,255,.07);--ssel:rgba(255,255,255,.14);--sdiv:rgba(255,255,255,.12);--facc:#7c5cff;--facc2:#a48cff}
+/* ---- Arc panel look shared with the hub sidebar: tinted surface, rounded inner cards, soft hover pills ---- */
+nav.outline{background:var(--sbg);color:var(--sfg);border-radius:14px;padding:10px 8px 14px!important}
+nav.outline .oh{color:var(--smut)!important;font-weight:600}
+nav.outline a{color:var(--sfg)!important;opacity:.82;border-left:none!important;border-radius:10px!important;padding:6px 10px 6px 24px!important;transition:background .15s}
+nav.outline a:hover{background:var(--shov)!important;opacity:1}
+nav.outline a.on{background:var(--ssel)!important;color:var(--sfg)!important;opacity:1;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+nav.outline a.on::before{content:'';position:absolute;left:10px;margin-top:6px;width:6px;height:6px;border-radius:50%;background:var(--facc)}
+nav.outline li{position:relative}nav.outline .car{color:var(--smut)}
+aside.margin{background:var(--sbg);color:var(--sfg);border-radius:14px;padding:0 8px 10px!important;align-self:start;min-height:120px}
+.mhead{background:var(--sbg)!important;color:var(--smut)!important;border-radius:14px 14px 0 0;padding:8px 6px!important;margin:0 -8px 8px;padding-left:14px!important;padding-right:10px!important;z-index:7!important;border-bottom:1px solid var(--sdiv);top:60px}
+html.in-hub .mhead{top:0}
+.mhead .ib,.mhead button{color:var(--smut)}
+.th{background:var(--ssel);border:1px solid var(--sdiv)!important;border-radius:12px!important;box-shadow:0 1px 2px rgba(0,0,0,.08)!important}
+.th.act{box-shadow:0 0 0 2px var(--facc),0 4px 16px rgba(0,0,0,.12)!important}
+#threads .th:not(.act):not(.drafting)>.rin{display:none}.th.act>.rlink,.th.drafting>.rlink{display:none}
+.rlink{display:block;width:100%;text-align:left;margin-top:6px;padding:6px 10px;border:none;border-radius:10px;background:none;color:var(--smut);font:inherit;font-size:13px;cursor:text}.rlink:hover{background:var(--shov)}
+.rin textarea:focus{border-color:var(--facc)!important}
+#cmtBtn .count,.count{background:var(--facc)}
+@media (max-width:1100px){aside.margin{border-radius:14px 14px 0 0;padding:0 14px 20px!important}.mhead{margin:0 -14px 8px;padding-left:16px!important;top:0!important}}
+@media (max-width:1380px) and (min-width:1101px){nav.outline{background:var(--sbg)!important;border:none!important}}
+@media (max-width:900px){nav.outline{background:var(--sbg)!important;border-radius:0 0 14px 14px}}
+
+/* ---- Google-Docs-style comments ---- */
+.mhead{height:36px;padding:0 8px 0 12px!important;font-size:11.5px!important;letter-spacing:.01em;border-bottom:1px solid var(--sdiv);margin:0 -8px 10px!important}
+.mhead .nav button,.mhead .ib{min-width:26px;min-height:26px;border-radius:7px}.mhead .ib:hover,.mhead .nav button:hover{background:var(--shov)}
+#threads .th,#composer .th{background:var(--card)!important;border:1px solid var(--sdiv)!important;border-radius:10px!important;padding:12px 14px!important;box-shadow:0 1px 2px rgba(0,0,0,.06)!important;font-size:14px;transition:transform .18s,box-shadow .18s}
+#threads .th.act,#composer .th{border-color:transparent!important;box-shadow:0 2px 6px rgba(0,0,0,.12),0 8px 24px rgba(0,0,0,.14)!important;transform:translateX(-10px);z-index:4}
+#threads .th:not(.act){cursor:pointer}
+#threads .th:not(.act):hover{box-shadow:0 1px 3px rgba(0,0,0,.1),0 4px 12px rgba(0,0,0,.08)!important}
+.th .q{border-left:3px solid var(--swatch);font-size:12px;margin-bottom:10px!important;max-height:2.8em}
+.msg{margin:0 0 12px!important}.msg:last-of-type{margin-bottom:6px!important}
+.mh{gap:10px!important}.av{width:28px!important;height:28px!important;border-radius:14px!important;font-size:12.5px!important}
+.who .youm{font-weight:400;color:var(--mut)}
+/* authors: avatar colours and each agent's mark (Claude's spark) come from report/authors.js + report/authors.css */
+.nm .who{display:inline!important;font-size:13.5px!important}.nm .at{display:inline!important;margin-left:6px!important;font-size:12px!important}
+.msg .tx{margin:2px 0 0 38px!important;line-height:1.45}
+.th .rin{margin:8px 0 0!important}.th .rin textarea{border-radius:8px!important;font-size:14px;padding:8px 10px;border:1px solid var(--bd)!important;background:var(--card)!important}
+.th .rin textarea:focus{border-color:var(--facc)!important;box-shadow:0 0 0 1px var(--facc)}
+.th .rin .row{justify-content:flex-end;gap:6px}.th .rin .btn{border-radius:18px;padding:0 14px;min-height:32px}.th .rin .btn.pri{background:var(--facc);border-color:var(--facc)}
+.newc .rin .row{display:flex!important}.newc .rin textarea{min-height:44px}
+@media (max-width:1100px){#threads .th.act,#composer .th{transform:none}}
+
+/* ---- quiet panels: outline + comments sit on the page background (tint only in the hub's tab sidebar) ---- */
+nav.outline{background:none!important;border-radius:0}
+aside.margin{background:none!important;border-radius:0}
+.mhead{background:var(--bg)!important;border-radius:0!important}
+nav.outline a.on{background:var(--dir)!important;box-shadow:none}
+nav.outline a:hover{background:var(--dir)!important}
+@media (max-width:1380px) and (min-width:1101px){nav.outline{background:var(--bg)!important;border:1px solid var(--bd)!important;border-radius:12px!important}}
+@media (max-width:1100px){aside.margin{background:var(--bg)!important;border-radius:14px 14px 0 0!important}}
+@media (max-width:900px){nav.outline{background:var(--bg)!important;border-radius:0!important}}
+
+/* ---- outline: full, expanded, natural height, never its own scrollbar ---- */
+nav.outline{max-height:none!important;overflow:visible!important}
+nav.outline.tall{position:static!important}
+nav.outline li.hid{display:none!important}nav.outline .car{display:inline-block!important}
+@media (max-width:1380px){nav.outline{position:absolute!important}}
+@media (min-width:1101px){aside.margin{align-self:stretch!important}}
+
+
+/* ---- update notes: the hub's "this section was added / changed / removed" notes (kind 'update') ---- */
+.th.upd .utag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;margin-right:2px}
+.th.upd .rmt{display:block;margin:2px 0 0 32px;min-height:28px;font-size:12.5px}
+.th.upd .rmtext{margin:4px 0 0 38px;padding:8px 10px;border-radius:8px;background:var(--dir);color:var(--mut);font-size:12.5px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;max-height:220px;overflow:auto}
+/* "Resolve all · Collapse all": the stepper row's text buttons; a dot between them only when both show */
+.callx{align-items:center;flex:0 1 auto;min-width:0}.callx .rball:not([hidden])+.cab:not([hidden])::before{content:'·';margin-right:4px;color:var(--mut)}
+.callx .rball:not([hidden]),.callx .rball:not([hidden])+.cab{padding:0 3px}
+/* authorfilter: the four chips (Open, Unread, Resolved, All) are ONE row at every column width (300 px and up):
+   tighter gaps and a slightly smaller font; a chip may shrink (its label cuts with …) but the row never wraps */
+#cfilter{flex-wrap:nowrap;max-width:100%;min-width:0;gap:1px}
+#cfilter .chip{flex:0 1 auto;min-width:0;padding:0 7px;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+/* authorfilter: the author avatars, a full row above the chips (the avatars are the shared .pg / .pav, people-grid.css) */
+#cauthors{display:flex;align-items:center;gap:8px;flex:1 0 100%;min-width:0;max-width:100%;padding:2px 0 4px}#cauthors[hidden]{display:none}
+#cauthors .pg{flex:0 1 auto;align-items:center}#cauthors .pav{color:var(--fg)}
+#cauthors .pall{flex:none;height:28px;min-width:34px;padding:0 9px;border:0;border-radius:14px;background:var(--dir);color:var(--mut);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+#cauthors .pall:hover{color:var(--fg)}#cauthors .pall.on{background:var(--card);color:var(--fg);box-shadow:0 0 0 2px var(--acc)}
+#cauthors .pall:focus{outline:none}#cauthors .pall:focus-visible{outline:2px solid var(--facc,var(--acc));outline-offset:2px}
+#cauthors .pwho{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:var(--mut)}
+@media (max-width:900px){#cauthors .pall{height:40px;min-width:44px;border-radius:20px;font-size:13px}}
+@media print{#cauthors{display:none!important}}
+/* newcomment: "+ New Comment" sits alone on the top line of the comments header; a general comment has no quote */
+.mhead .newcbtn{order:-3;flex:0 0 auto;margin:2px auto 2px 0;min-height:30px;padding:0 12px;border-radius:999px;font-weight:600;color:var(--fg)!important;background:var(--shov,rgba(127,127,127,.12))}
+.mhead .newcbtn:hover{filter:brightness(.96)}.mhead .newcbtn+.ownerbar{flex-basis:100%}
+.th .q.gen{font-style:italic;color:var(--mut)}

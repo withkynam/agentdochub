@@ -1,11 +1,11 @@
 ---
-name: vc-review-situation
-description: "Use when writing any long report, catch-up, review or handoff for the user, or when the user says 'read my comments' / 'check the report'. Writes Markdown once, renders a calm single-file page with outline, KPI tiles, charts and diagrams, files it in a local report hub with tabs and folders, and reads the user's Google-Docs-style comments back."
+name: agentdochub
+description: "Use when an agent writes, updates or publishes a report to the doc hub, answers or resolves hub comments, re-anchors after edits, handles Send to agent / @claude / edit requests, syncs a team store, exports, or runs the hub server. Standalone: no other skill needed."
 license: MIT
-trigger_keywords: report, write a report, catch-up, handoff, status report, review, read my comments, check the report, report comments, report hub
+trigger_keywords: agentdochub, doc hub, report hub, write a report, update a report, report comments, read my comments, check the report, Send to agent, @claude, team sync, export, hub server
 ---
 
-# Review Situation: agent reports with comments
+# agentdochub: agent reports with comments
 
 All paths below are relative to this skill folder (the folder holding this file).
 
@@ -24,6 +24,13 @@ blocks in `references/report-blocks.md` (one-page cheat sheet). Rules of style: 
   Choices -> decision cards. Todo -> checklist. Who depends on what -> graph.
 - At most one visual per section. Long detail goes in `<details>`.
 - Short sentences, plain words. Explain each technical name once in 6 words or fewer.
+- Images size themselves by position: alone on a line = full width; in a table cell, list item or sentence =
+  small preview. Use ```` ```images pair ```` for before → after, ```` ```images gallery ```` for several (and
+  for phone screenshots), ```` ```images collapsed ```` for proof most readers skip.
+
+**Look at the page after every add or update (mandatory).** A render with no error can still look wrong. Open
+the link, or take a screenshot of it and open that. Check nothing is broken or huge and each image fits its
+place. Fix every `lint` line the command printed, then update again.
 
 Then add it to the hub (renders it, prints the link and a reference):
 
@@ -36,19 +43,34 @@ node scripts/hub.mjs list                   # ids, folders, open comment counts
 If the hub is not running, start it: `node scripts/serve-report.mjs --hub` (http://127.0.0.1:4790/).
 Give the user the link printed by `hub.mjs add`.
 
+**Rule: say what changed on every update.** Pass one `--note "<heading>: <what changed, one line>"` for each
+section you added, changed or removed:
+`node scripts/hub.mjs update <id> new.md --note "Risks: added the memory risk" --note "Timeline: ship date moved"`.
+The hub leaves each one as an update note from Claude on that section (orange anchor with Claude's spark mark,
+one-click resolve; the Claude avatar of the comments' author filter lists them, with Resolve all). **A `--note` must name WHAT changed in
+that section** (the row, the number, the decision), never "updated". The hub adds its own summary after your words:
+the changed rows' and bullets' own words (about 120 characters each, at most 3, then `+N more`), then the line
+counts, e.g. `Changed: <your note> · added "Export | live"; "Search | wip" → "Search | done" (3 lines added, 2 removed)`.
+Without `--note` the reader gets only that summary. Update notes never count as open comments and are never sent
+back to you.
+
+**Rule: keep text that has comments or highlights on it; rewrite around it.** `update` refuses a text that would
+detach any (their words are gone, not just moved) and lists them. If that text must go, add
+`--allow-detach "<why>"`: the reader sees your reason, and each one is listed as "lost its place" to re-attach.
+
 The hub is live: when you add or update a report, or reply to a comment, open pages refresh on their own
 (keeping the reader's scroll and drafts). No need to tell the user to reload.
 
 Charts render with Vega-Lite and diagrams with Mermaid (vendored, served by the hub, no network).
 Opened as a plain file, the page falls back to built-in SVG drawings.
 
-## Agent session, "Send to agent" and @claude
+## Agent session, "Send comments to agent" and @claude
 
 Each report has one **agent session** (default: the author passed to `hub.mjs add --author`, else the session
 name). Change it with `node scripts/hub.mjs agent-session <id> "<session name>"`. The hub header shows the owner and its
 live state from `claude agents --json`: working, waiting for you, idle, or stopped.
 
-- **Send to agent** (header button) and **@claude** in any comment or reply put a compact reference into the
+- **Send comments to agent** (header button) and **@claude** in any comment or reply put a compact reference into the
   owner's inbox (`<store>/inbox/`). The inbox hook hands it to that session on its next tool call, end of turn
   or prompt. Install the hook once: `node scripts/inbox-hook.mjs install` prints the settings entries to add.
 - **When you receive such a message you must answer in the page:** for each comment id run
@@ -85,6 +107,7 @@ Auto-start at login (macOS, optional): `node scripts/hub-autostart.mjs install` 
 
 - [ ] Markdown written once, added with `hub.mjs add`, no block errors.
 - [ ] TL;DR + KPI tiles first; one visual per section; detail folded.
+- [ ] You looked at the rendered page after the last update; no `lint` lines; every image fits its place.
 - [ ] Link given to the user; comments answered and resolved when asked.
 
 Tests: `node --test scripts/__tests__/*.test.mjs`.

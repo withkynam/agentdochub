@@ -2,6 +2,7 @@
 // GitHub is faked by fakeGitHub() over a local bare repo (ref ETags, raw contents, create-only PUT).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -168,7 +169,7 @@ function fakeWin(token, ids = ['gate', 'list', 'msg', 'signin', 'signout', 'repo
   const store = new Map(token ? [['hub.gh.token', token]] : []);
   const written = [], blobs = [];
   // after document.write, the images the page holds (parsed from what was written), like querySelectorAll would see
-  const imgs = () => [...(written.join('').matchAll(/<img\b[^>]*data-hub-asset="([^"]+)"[^>]*>/g))].map((m) => ({ src: '', getAttribute: (k) => (k === 'data-hub-asset' ? m[1] : null) }));
+  const imgs = () => [...(written.join('').matchAll(/<(?:img|video)\b[^>]*data-hub-asset="([^"]+)"[^>]*>/g))].map((m) => ({ src: '', getAttribute: (k) => (k === 'data-hub-asset' ? m[1] : null) }));
   let cached = null;
   const win = {
     els, written, blobs, reloads: 0, images: () => cached,
@@ -177,8 +178,35 @@ function fakeWin(token, ids = ['gate', 'list', 'msg', 'signin', 'signout', 'repo
     document: { hidden: false, title: '', getElementById: (i) => els[i] || null, addEventListener() {}, open() {}, write: (h) => written.push(h), close() {}, querySelectorAll: () => (cached = imgs()) },
     URL: { createObjectURL: (b) => { blobs.push(b); return `blob:fake/${blobs.length}`; } },
     setTimeout: () => 0, prompt: () => null,
+    // postMessage between this window and its report frame (a separate fake window with NO token)
+    _on: [], addEventListener(ev, fn) { if (ev === 'message') win._on.push(fn); }, removeEventListener(ev, fn) { win._on = win._on.filter((f) => f !== fn); },
+    _deliver(data, source) { for (const f of win._on) f({ data: structuredClone(data), source }); },
   };
+  // the report frame: getElementById('report-frame') -> {srcdoc, contentWindow}; contentWindow.parent posts here
+  let frame = null;
+  const byId = win.document.getElementById;
+  win.document.getElementById = (i) => {
+    if (i !== 'report-frame') return byId(i);
+    if (!frame) {
+      const fw = fakeWin(null, []);
+      const parent = { postMessage: (d) => Promise.resolve().then(() => win._deliver(d, fw)) };
+      fw.postMessage = (d) => Promise.resolve().then(() => fw._deliver(d, parent));
+      fw.parent = parent;
+      frame = { srcdoc: '', contentWindow: fw };
+    }
+    return frame;
+  };
+  win.postMessage = (d) => Promise.resolve().then(() => win._deliver(d, null));
   return win;
+}
+// run the report page's frame glue inside the fake frame window, as the frame's module script would
+async function runFrame(o, id) {
+  const { proxyClient } = await import('../static-client.mjs');
+  const { loadAssets } = await import('../shell.mjs');
+  const fw = o.frame.contentWindow;
+  fw.written.push(o.frame.srcdoc);
+  const c = proxyClient(fw.parent, fw);
+  return { fw, c, images: await loadAssets(fw, c, id) };
 }
 
 test('pages: PRIVATE mode publishes only the sign-in shell: no report text, title, id or comment anywhere in the build', async () => {
@@ -238,17 +266,36 @@ test('pages: PRIVATE mode, a token holder sees the tabs, opens a report from the
   const rw = fakeWin('t0k');
   const o = await openReport({ win: rw, fetch: gh.fetch, cfg, id });
   assert.equal(o.state, 'shown');
-  assert.match(rw.written[0], /Zebra secret line/);
-  assert.match(rw.written[0], /window\.__hubPage/);
-  assert.doesNotMatch(rw.written[0], /['"]\/vendor\//);
-  assert.match(rw.written[0], /'\.\/lib\/static-client\.mjs'/);
+  // the shell page holds only a sandboxed frame (scripts, no same origin); the report runs inside it
+  assert.match(rw.written[0], /<iframe id="report-frame"[^>]*sandbox="allow-scripts[^"]*"/);
+  assert.doesNotMatch(rw.written[0], /allow-same-origin/);
+  assert.doesNotMatch(rw.written[0], /Zebra secret line/);
+  assert.match(o.frame.srcdoc, /Zebra secret line/);
+  assert.match(o.frame.srcdoc, /window\.__hubPage/);
+  assert.doesNotMatch(o.frame.srcdoc, /['"]\/vendor\//);
+  assert.match(o.frame.srcdoc, /'\.\/lib\/static-client\.mjs'/);
+  assert.match(o.frame.srcdoc, /proxyClient\(window\.parent/);
+  assert.doesNotMatch(o.frame.srcdoc, /t0k/, 'the token never reaches the report');
+  // the frame (no token, no localStorage of the shell) reads and writes through the shell, for its own report only
+  {
+    const { fw, c } = await runFrame(o, id);
+    assert.equal(fw.localStorage.getItem('hub.gh.token'), null);
+    const fpg = installPage({ id, ...cfg, data: null, win: fw, client: c });
+    await fpg.refresh();
+    assert.equal((await (await fpg.handle('comments', {})).json()).threads[0].messages[0].text, 'seed-secret-xyz');
+    const fr = await fpg.handle('comments', { method: 'POST', body: JSON.stringify({ op: 'add', anchor: { quote: 'Some risk' }, text: 'from the frame' }) });
+    assert.equal(fr.status, 200);
+    await assert.rejects(c.load('some-other-report'), /only reach its own report/);
+    await assert.rejects(c.asset('some-other-report', 'assets/x.png'), /only reach its own report/);
+    o.stop();
+  }
   // the page glue (signed in, no built data) reads live from the repo and writes an op file
   const pg = installPage({ id, ...cfg, data: null, win: fakeWin('t0k'), fetch: gh.fetch });
   await pg.refresh();
   assert.equal((await (await pg.handle('comments', {})).json()).threads[0].messages[0].text, 'seed-secret-xyz');
   const res = await pg.handle('comments', { method: 'POST', body: JSON.stringify({ op: 'add', anchor: { quote: 'Some risk' }, text: 'from phone' }) });
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).threads.length, 3); // seed + @octo + this one
+  assert.equal((await res.json()).threads.length, 4); // seed + @octo + the frame's + this one
   assert.ok(gh.log.some((x) => x.method === 'PUT' && x.path.includes(`/reports/${id}/ops/`)));
   await sync(A);
   assert.ok(loadComments(path.join(paths(A).report(id), 'comments.json')).threads.some((t) => t.messages[0].text === 'from phone' && t.messages[0].by.gh === 'octo'));
@@ -299,13 +346,45 @@ test('pages: PRIVATE mode images load through the API (blob -> object URL), neve
   assert.equal(o.state, 'shown');
   assert.doesNotMatch(o.html, /src=["']assets\//, 'no image src pointing at the Pages site');
   assert.match(o.html, /data-hub-asset="assets\/chart\.png"/);
-  assert.deepEqual(o.images, { loaded: 1, failed: 0 });
-  assert.equal(w.images()[0].src, 'blob:fake/1');
-  assert.deepEqual(Buffer.from(await w.blobs[0].arrayBuffer()), png, 'the exact bytes from the private repo');
+  const { fw, images } = await runFrame(o, id2);
+  assert.deepEqual(images, { loaded: 1, failed: 0 });
+  assert.equal(fw.images()[0].src, 'blob:fake/1');
+  assert.deepEqual(Buffer.from(await fw.blobs[0].arrayBuffer()), png, 'the exact bytes from the private repo');
   assert.ok(gh.log.some((x) => x.path.startsWith(`/repos/acme/reports/contents/reports/${id2}/assets/chart.png`) && x.h.authorization === 'Bearer t0k'));
   // a path outside assets/ is refused before any request
   const { createClient } = await import('../static-client.mjs');
   await assert.rejects(createClient({ repo: 'acme/reports', token: 't', fetch: gh.fetch }).asset(id2, '../../hub.log.jsonl'), /bad asset path/);
+});
+
+test('pages: PRIVATE report video and comment attachments load through the API with the token (attachments)', async () => {
+  const { A, root, bare } = hub();
+  const mp4 = Buffer.from('00000018667479706d703432', 'hex'), att = Buffer.from('attached-bytes');
+  fs.writeFileSync(path.join(root, 'clip.mp4'), mp4);
+  fs.writeFileSync(path.join(root, 'vid.md'), '# Video report\n\n![A clip](clip.mp4)\n');
+  const id3 = addReport(A, path.join(root, 'vid.md'), { title: 'Video report', author: 'lane-a' });
+  fs.mkdirSync(path.join(A, 'reports', id3, 'assets', 'att'), { recursive: true });
+  fs.writeFileSync(path.join(A, 'reports', id3, 'assets', 'att', '0123456789abcdef.png'), att);
+  fs.writeFileSync(path.join(A, 'reports', id3, 'assets', 'att', '.up-1-abc'), 'half an upload');
+  await sync(A);
+  const tree = git(bare, 'ls-tree', '-r', '--name-only', 'main');
+  assert.ok(tree.includes(`reports/${id3}/assets/clip.mp4`) && tree.includes(`reports/${id3}/assets/att/0123456789abcdef.png`), 'report media and attachments sync');
+  assert.ok(!tree.includes('.up-1-abc'), 'a half-finished upload never syncs');
+  // a symlink in the store (could point anywhere on this disk) is removed, never synced
+  fs.symlinkSync('/etc/hosts', path.join(A, 'reports', id3, 'assets', 'att', 'fedcba9876543210.png'));
+  await sync(A);
+  assert.ok(!git(bare, 'ls-tree', '-r', '--name-only', 'main').includes('fedcba9876543210'), 'symlink not synced');
+  assert.ok(!fs.existsSync(path.join(A, 'reports', id3, 'assets', 'att', 'fedcba9876543210.png')), 'symlink removed from the store');
+  const gh = fakeGitHub(bare, root);
+  const w = fakeWin('t0k');
+  const o = await openReport({ win: w, fetch: gh.fetch, cfg: { repo: 'acme/reports', branch: 'main' }, id: id3 });
+  assert.equal(o.state, 'shown');
+  assert.match(o.html, /<video[^>]*data-hub-asset="assets\/clip\.mp4#t=0\.1"/);
+  assert.doesNotMatch(o.html, /src=["']assets\//);
+  const { fw, images } = await runFrame(o, id3);
+  assert.deepEqual(images, { loaded: 1, failed: 0 });
+  assert.equal(fw.images()[0].src, 'blob:fake/1#t=0.1', 'poster hint kept');
+  assert.equal(await fw.__assetUrl('assets/att/0123456789abcdef.png'), 'blob:fake/2');
+  assert.deepEqual(Buffer.from(await fw.blobs[1].arrayBuffer()), att);
 });
 
 test('pages: sign-in screen asks for a fine-grained token for that one repo, kept in this browser; Sign out clears it', async () => {

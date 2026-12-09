@@ -1,0 +1,26 @@
+/* authors: every "who wrote it" colour on the page. An element stamped by __authors.stamp() (authors.js) carries
+   data-kind (who started it) and, when an agent wrote in it, data-ak (the last agent). It then reads:
+     --k colour · --kbg soft tint · --kmark glyph       (and --ak / --akbg / --akmark for the agent)
+   The values come from the registry in authors.js. No colour literal belongs in this file or any other. */
+/* anchors in the text */
+mark.cm[data-kind]:not(.res){background:var(--kbg);border-bottom-color:var(--k)}
+mark.cm-blk[data-kind]:not(.res){color:var(--fg);box-shadow:inset 0 0 0 1px var(--k)}
+/* the small agent mark after an anchor: an agent wrote the note, or replied in the thread */
+mark.cm[data-ak]:not(.cm-blk)::after{content:'';display:inline-block;margin:0 1px 0 3px;width:13px;height:13px;border-radius:7px;background:var(--akbg) var(--akmark) center/80% no-repeat;vertical-align:.35em}
+mark.cm.res[data-ak]::after{opacity:.45}
+@media print{mark.cm[data-ak]::after{display:none}}
+/* the text a new comment is being written about (always yours) */
+::highlight(cm-pending){background-color:var(--k-you-bg);text-decoration:underline dashed var(--k-you);text-decoration-thickness:2px;text-underline-offset:3px}
+.cm-pend-blk{outline-color:var(--k-you)}
+/* comment cards: the quote bar, the unread side bar and dot, the collapsed row's dot */
+.th[data-kind] .q,#tpanel .tp-quote[data-kind]{border-left-color:var(--k)}
+#threads .th.unread[data-kind]{border-left-color:var(--k)!important}
+#threads .th.unread .thh::after,.th.collapsed .cdot{background:var(--ak,var(--k))}
+/* avatars: a person's disc in their colour; an agent's mark on a soft disc */
+.av[data-kind]{background:var(--k)}
+.av.glyph[data-kind]{background:var(--kbg) var(--kmark) center/68% no-repeat;font-size:0}
+/* update notes (the agent's) */
+.th.upd .utag,.th.upd .rmt,.chip.upd[data-kind]:not(.on) b{color:var(--k)}
+/* decisions: the card in the report and its row in the Decisions list (an answered one turns green, a status colour) */
+.decision[data-kind]:not(.decided){border-left-color:var(--k)}
+#hlview .drow[data-kind]:not(.done)>.ddot{background:var(--k)}

@@ -2,6 +2,7 @@
 // one use per nonce, Sign out). The hub runs as a child process so its stdout/stderr are the "server log".
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -45,7 +46,7 @@ async function hub() {
   // the machine may hold any fixed port: talking to it would be a false result)
   const p = await new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const q = s.address().port; s.close(() => ok(q)); }); });
   const log = [];
-  const srv = spawn('node', [path.join(S, 'serve-report.mjs'), '--hub', '--port', String(p)], { env: { ...process.env, ...ENV, REPORT_HUB_DIR: A, PATH: `${bin}:${process.env.PATH}` }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', [path.join(S, 'serve-report.mjs'), '--hub', '--port', String(p)], { env: { ...process.env, ...ENV, REPORT_HUB_DIR: A, REPORT_DELIVER_ALLOW: '' /* this scratch hub delivers to no agent session */, PATH: `${bin}:${process.env.PATH}` }, stdio: ['ignore', 'pipe', 'pipe'] });
   srv.stdout.on('data', (d) => log.push(String(d))); srv.stderr.on('data', (d) => log.push(String(d)));
   const base = `http://127.0.0.1:${p}/`;
   for (let i = 0; i < 100 && !log.join('').includes(`report hub: ${base}`); i++) await new Promise((r) => setTimeout(r, 100));

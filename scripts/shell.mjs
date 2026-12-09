@@ -1,6 +1,9 @@
 // Private-mode Pages shell (browser). Holds no report content: after sign-in it reads the PRIVATE repo with the
 // visitor's own token (GitHub enforces access) and renders tabs + reports in the browser.
-import { createClient, explain } from './static-client.mjs';
+import { createClient, explain, serveProxy } from './static-client.mjs';
+
+// r.html after sign-in: one full-size sandboxed frame for the report (scripts yes, same origin no)
+export const FRAME_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Report</title><style>html,body{margin:0;height:100%;background:Canvas;color-scheme:light dark}iframe{border:0;display:block;width:100%;height:100%}</style></head><body><iframe id="report-frame" title="Report" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads" referrerpolicy="no-referrer"></iframe></body></html>`;
 import { reportPage, tabList } from './site-core.mjs';
 
 const KEY = 'hub.gh.token';
@@ -97,11 +100,15 @@ export async function startShell({ win = globalThis, fetch, cfg, now } = {}) {
 // Swap every <img data-hub-asset="assets/x.png"> for an object URL of the file fetched through the API. Returns
 // {loaded, failed}. A failed image keeps its alt text.
 export async function loadAssets(win, client, id) {
-  const imgs = [...(win.document.querySelectorAll ? win.document.querySelectorAll('img[data-hub-asset]') : [])];
+  const imgs = [...(win.document.querySelectorAll ? win.document.querySelectorAll('img[data-hub-asset],video[data-hub-asset]') : [])];
   let loaded = 0, failed = 0;
   const URLs = win.URL || globalThis.URL;
+  // comment attachments (media.js) load the same way, on demand
+  win.__assetUrl = (rel) => client.asset(id, rel).then((b) => URLs.createObjectURL(b));
   await Promise.all(imgs.map(async (img) => {
-    try { img.src = URLs.createObjectURL(await client.asset(id, img.getAttribute('data-hub-asset'))); loaded++; }
+    // a report video keeps its #t=0.1 poster hint on the object URL
+    const [rel, frag] = img.getAttribute('data-hub-asset').split('#');
+    try { img.src = URLs.createObjectURL(await client.asset(id, rel)) + (frag ? '#' + frag : ''); loaded++; }
     catch { failed++; }
   }));
   return { loaded, failed };
@@ -117,11 +124,16 @@ export async function openReport({ win = globalThis, fetch, cfg, id } = {}) {
   try {
     // report images live in the private repo (reports/<id>/assets/): keep them out of the page's src (the Pages site
     // does not have them) and load each one through the API with the token, as an object URL
-    const raw = (await c.reportHtml(id)).replace(/(<img\b[^>]*?\s)src=(["'])(assets\/[^"']+)\2/gi, '$1src="" data-hub-asset=$2$3$2');
-    const html = reportPage(raw, { id, repo: cfg.repo, branch: cfg.branch, base: './', back: './', data: false });
-    win.document.open(); win.document.write(html); win.document.close();
-    const images = await loadAssets(win, c, id);
-    return { state: 'shown', html, images };
+    const raw = (await c.reportHtml(id)).replace(/(<(?:img|video)\b[^>]*?\s)src=(["'])(assets\/[^"']+)\2/gi, '$1src="" data-hub-asset=$2$3$2');
+    // The committed report.html is NOT trusted (any teammate can commit one): it runs in a sandboxed iframe without
+    // allow-same-origin, so it cannot read this page's localStorage (the token). Its comments, highlights and images
+    // come through serveProxy, for this one report only.
+    const html = reportPage(raw, { id, repo: cfg.repo, branch: cfg.branch, base: './', back: './', data: false, frame: true });
+    win.document.open(); win.document.write(FRAME_PAGE); win.document.close();
+    const frame = win.document.getElementById('report-frame');
+    const stop = serveProxy(win, frame, c, id, { onSignOut: () => { store(win).set(''); try { win.localStorage.removeItem('hub.mentions.seen'); } catch {} win.location.href = './'; } });
+    frame.srcdoc = html;
+    return { state: 'shown', html, frame, stop };
   } catch (e) {
     const x = explain(e, cfg.repo);
     if (x.forget) store(win).set('');

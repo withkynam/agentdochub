@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -127,7 +128,8 @@ test('server: GET /needs-you, POST opened/handled/read, bad ops rejected; live e
 test('hub page: Needs you item, list panel, live refetch, actions, g n key', () => {
   const hub = fs.readFileSync(new URL('../../templates/hub.html', import.meta.url), 'utf8');
   assert.match(hub, /<div id="needs" hidden/);
-  assert.match(hub, /<div id="inboxSlot"><\/div>\n\s*(<div id="peopleGrid"[^>]*><\/div>\n\s*)?<div class="srch">/, 'Inbox sits above the search bar (the contributor avatar grid may sit between)');
+  // the contributor avatar grid and the team-access link (with its marker comment) may sit between
+  assert.match(hub, /<div id="inboxSlot"><\/div>\n\s*(<div id="peopleGrid"[^>]*><\/div>\n\s*)?(<!--[^\n]*-->\n\s*<div id="accessBox"[^\n]*<\/div><\/div>\n\s*)?<div class="srch">/, 'Inbox sits above the search bar (the contributor avatar grid may sit between)');
   assert.match(hub, /slot\.appendChild\(nyRow\(\)\)/);
   assert.match(hub, /ev\.type==='needs-you'\)\{fetchNeeds\(\)/);
   assert.match(hub, /fetch\('needs-you\?seen='/);

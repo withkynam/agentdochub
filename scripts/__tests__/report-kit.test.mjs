@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { reportTemplate } from '../report-lib.mjs';
 import { lintReport, renderBody, renderReport, renderKpi, renderChart, renderFlow, renderTimeline, slugify } from '../report-lib.mjs';
 import { makeAnchor, findAnchor } from '../anchor.mjs';
 import { apply, load, commentsPathFor } from '../comments-store.mjs';
@@ -148,14 +150,14 @@ test('server: GET page, GET/POST comments writes <report>.comments.json; CLI lis
 });
 
 test('page never scrolls itself when commenting: no scrollIntoView on the composer, focus without scroll', () => {
-  const tpl = fs.readFileSync(path.join(dir, '..', '..', 'templates', 'report.html'), 'utf8');
+  const tpl = reportTemplate();
   assert.doesNotMatch(tpl, /composer\.scrollIntoView/);
   assert.doesNotMatch(tpl, /\.focus\(\)/);
   assert.match(tpl, /focus\(\{preventScroll:true\}\)/);
 });
 
 test('a saved action always redraws the comments (an open editor elsewhere cannot leave stale cards)', () => {
-  const tpl = fs.readFileSync(path.join(dir, '..', '..', 'templates', 'report.html'), 'utf8');
+  const tpl = reportTemplate();
   assert.match(tpl, /state=clean\(d\);render\(true\)/); // api response forces a redraw
   assert.match(tpl, /if\(!force&&editingNow\(\)\)return/); // only the poll defers to an open editor
   assert.doesNotMatch(tpl, /if\(editing\)return/);
@@ -234,7 +236,7 @@ test('two tabs with stale state cannot wipe each other; purge only via CLI', asy
 });
 
 // ---- comment sweep fixes ----
-const TPL = fs.readFileSync(new URL('../../templates/report.html', import.meta.url), 'utf8');
+const TPL = reportTemplate();
 test('sweep 1: phone nav peeks the sheet and scrolls the highlight above it', () => {
   assert.match(TPL, /aside\.margin\.peek\{max-height:38vh\}/);
   assert.match(TPL, /openSheet\(true,true\)/);

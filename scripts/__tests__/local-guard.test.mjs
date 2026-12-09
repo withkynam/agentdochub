@@ -2,6 +2,7 @@
 // JSON-only writes (form posts), and never a CORS header.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -81,7 +82,7 @@ test('guard: a foreign Origin gets 403 on writes (comments, hub ops, phone token
       assert.equal(r.status, 200, `own origin ${origin}`);
       assert.equal((await req(port, '/hub', { method: 'POST', headers: h, body: JSON.stringify({ op: 'pin', id }) })).status, 200);
     }
-    // a write without a body (Sync now, Send to agent) needs no content type, but still the own origin
+    // a write without a body (Sync now, Send comments to agent) needs no content type, but still the own origin
     assert.equal((await req(port, `/r/${id}/send`, { method: 'POST', headers: { origin: 'https://evil.example' } })).status, 403);
   } finally { srv.close(); }
 });

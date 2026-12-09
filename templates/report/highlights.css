@@ -1,0 +1,53 @@
+/* highlights */
+:root{--hy:rgba(255,212,0,.42);--hg:rgba(60,200,90,.30);--hb:rgba(70,140,255,.28);--hp:rgba(255,90,160,.28);--hu:rgba(150,90,255,.28)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--hy:rgba(255,212,0,.30);--hg:rgba(60,200,90,.28);--hb:rgba(90,150,255,.32);--hp:rgba(255,90,160,.30);--hu:rgba(160,110,255,.34)}}
+:root[data-theme="dark"]{--hy:rgba(255,212,0,.30);--hg:rgba(60,200,90,.28);--hb:rgba(90,150,255,.32);--hp:rgba(255,90,160,.30);--hu:rgba(160,110,255,.34)}
+.hc-yellow{--hcol:#e2b400;--hbg:var(--hy)}.hc-green{--hcol:#2fa857;--hbg:var(--hg)}.hc-blue{--hcol:#3d7fe8;--hbg:var(--hb)}.hc-pink{--hcol:#e0508f;--hbg:var(--hp)}.hc-purple{--hcol:#8a5cf0;--hbg:var(--hu)}
+mark.hlt{background:var(--hbg);color:inherit;border-radius:2px;padding:0;cursor:pointer}
+mark.hlt mark.cm{background:transparent}mark.hlt.flash,.viz-out .hl-hit.flash{outline:2px solid var(--hcol);outline-offset:1px}
+.viz-out .hl-hit{cursor:pointer;filter:drop-shadow(0 0 3px var(--hcol))}
+.viz-out .hl-hit:not(.cm-hit) rect,.viz-out .hl-hit:not(.cm-hit) polygon,.viz-out .hl-hit:not(.cm-hit) path.basic,.viz-out .hl-hit:not(.cm-hit) .label-container{stroke:var(--hcol)!important;stroke-width:3px!important}
+#hlbar{position:absolute;z-index:40;display:none;align-items:center;gap:4px;padding:0 6px 0 10px;min-height:32px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);box-shadow:var(--shadow);font-size:13px}
+.hdot{width:22px;height:22px;border-radius:50%;border:2px solid var(--card);background:var(--hcol);cursor:pointer;padding:0;box-shadow:0 0 0 1px var(--bd)}.hdot:hover,.hdot.on{box-shadow:0 0 0 2px var(--hcol)}
+#hlbar .hlab{font:inherit;font-weight:600;background:none;border:none;color:inherit;cursor:pointer;padding:0 4px 0 0}
+#hlpop{position:absolute;z-index:45;background:var(--card);border:1px solid var(--bd);border-radius:10px;box-shadow:var(--shadow);padding:8px;display:flex;flex-direction:column;gap:8px;min-width:200px;font-size:13px;color:var(--fg)}
+#hlpop .dots{display:flex;gap:6px}#hlpop .acts{display:flex;gap:6px}#hlpop textarea{font:inherit;font-size:16px;width:100%;min-height:56px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);padding:6px}
+html.hlv main.doc>:not(#hlview){display:none!important}#hlview .hlhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}#hlview .hlhead h2{margin:0;border:none;padding-top:0}#hlview .hrm{opacity:0;transition:opacity .15s}#hlview .hrow:hover .hrm,#hlview .hrm:focus-visible{opacity:1}@media (hover:none){#hlview .hrm{opacity:1}}
+/* bar hotfix: Jump + Remove appear on row hover or keyboard focus; on touch always shown, smaller; quiet focus ring */
+#hlview .hrow .hjp{opacity:0;transition:opacity .15s}#hlview .hrow:hover .hjp,#hlview .hrow:focus-within .hjp,#hlview .hrow:focus-within .hrm{opacity:1}
+#hlview .hrow .btn:focus{outline:none;box-shadow:none}#hlview .hrow .btn:focus-visible{outline:2px solid var(--bd);outline-offset:1px}
+@media (hover:none){#hlview .hrow .hjp,#hlview .hrow .hrm{opacity:1;min-height:28px;padding:0 10px;font-size:12px}}
+/* topbar: ONE radius token for every segmented control: the Decisions / Highlights pair in the top bar and the
+   Open / Unread / Resolved / All filter chips (hub.html sets the same token for its copy of the pair) */
+:root{--seg-r:10px;--seg-r-in:calc(var(--seg-r) - 2px)}
+.vseg{display:inline-flex;flex:none;gap:2px;padding:2px;border-radius:var(--seg-r);background:var(--dir)}.vseg[hidden]{display:none}
+.vb{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12.5px;font-weight:600;min-height:32px;padding:0 12px;border:none;border-radius:var(--seg-r-in);background:none;color:var(--mut);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.vb b{font-variant-numeric:tabular-nums;font-weight:600;opacity:.8}.vb:hover{color:var(--fg)}.vb.has b{color:var(--midf);opacity:1}
+.vb.on{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.vb:focus{outline:none}.vb:focus-visible{outline:2px solid var(--facc,var(--acc));outline-offset:1px}
+.vb svg{display:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:600px){.vb .lbl{display:none}.vb svg{display:block}.vb{padding:0 7px;min-height:36px}.top{gap:4px;padding:0 8px}.top .tr{gap:4px}}
+.mhead .ownerbar{order:-2;flex:1 0 100%}
+/* topbar: list views share one shell: title, stepper, Back; the current row of the stepper is marked; a row click jumps */
+#hlview .hlhead .vstep{margin-left:auto}#hlview .hlhead{flex-wrap:wrap}#hlview .hlback{white-space:nowrap}#hlview .hrow{cursor:pointer;border-radius:8px;margin:0 -8px;padding-left:8px!important;padding-right:8px!important}
+#hlview .hrow.cur{background:var(--dir);box-shadow:inset 2px 0 0 var(--facc,var(--acc))}#hlview .hrow.cur .hjp{opacity:1}
+#hlview .drow>.ddot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:2px;transform:rotate(45deg);background:var(--swatch)}#hlview .drow.done>.ddot{background:var(--sok)}
+#hlview .drow .dqq{font-weight:600}#hlview .drow.done .hctx{color:var(--okf)}
+@media print{#vseg{display:none!important}}
+#hlview .hrow .btn{flex:none}#hltoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 14px;border-radius:10px;background:var(--fg);color:var(--bg);box-shadow:var(--shadow);font-size:13.5px}#hltoast .btn{min-height:30px}html.hlv #threads .th,html.hlv #threads .sech{position:static!important;margin:0 0 10px}#hlview{display:none}html.hlv #hlview{display:block}
+#hlview h2{margin:0 0 12px}#hlview .hlf{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}#hlview .hlf .chip{border:1px solid var(--bd)}#hlview .hlf .chip .hdot{width:12px;height:12px;display:inline-block;vertical-align:-1px;margin-right:4px;border:none;box-shadow:none}
+#hlview .hsec{font-size:12px;color:var(--mut);border-top:1px solid var(--bd);padding:10px 0 4px;margin-top:6px;font-weight:600}
+#hlview .hrow{display:flex;gap:10px;align-items:flex-start;padding:8px 0}#hlview .hrow>.hdot{flex:none;width:12px;height:12px;margin-top:5px;border:none;box-shadow:none;cursor:default}
+#hlview .hbody{flex:1;min-width:0}#hlview .hq{background:var(--hbg);border-radius:2px}#hlview .hctx{font-size:12px;color:var(--mut);margin-top:2px}
+/* anchors: highlights that lost their place (text changed or removed): a quiet dashed group above the list; actions always shown */
+#hlview .hlost{border:1px dashed var(--bd);border-radius:10px;padding:8px 12px 4px;margin:0 0 14px}
+#hlview .hlosth{display:flex;align-items:baseline;gap:8px;font-size:12px;font-weight:600;color:var(--midf)}#hlview .hlosth .sn{flex:1;min-width:0}#hlview .hlosth .sc{flex:none;font-weight:500;color:var(--mut)}
+#hlview .hrow.lost .hq{background:none;color:var(--mut);text-decoration:line-through;text-decoration-color:var(--hcol)}
+#hlview .hrow.lost .hacts{display:flex;flex:none;gap:6px}#hlview .hrow.lost .btn{opacity:1;min-height:32px}
+/* every row: Jump and Remove are always shown (no hover needed) */
+#hlview .hrow .hjp,#hlview .hrow .hrm{opacity:1}
+#hlview .hrow[data-h]{cursor:auto}#hlview .hrow[data-h] .hq{cursor:text;-webkit-user-select:text;user-select:text}#hlview .hrow.lost .hjp:disabled{opacity:.45;cursor:not-allowed;border-color:var(--bd)}
+@media (max-width:640px){#hlview .hrow.lost{flex-wrap:wrap}#hlview .hrow.lost .hbody{flex:1 1 calc(100% - 22px)}#hlview .hrow.lost .hacts{flex:1 1 100%;padding-left:22px}}
+@media (hover:none){#hlview .hrow.lost .btn{min-height:40px;padding:0 14px;font-size:13px}}
+@media print{#hlbar,#hlpop,#hlBtn{display:none!important}}
+/* authors: who wrote a comment anchor is coloured in report/authors.css, from the registry in report/authors.js */

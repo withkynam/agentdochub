@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
+  <title>Report Hub (home-screen icon: full square, the phone rounds the corners)</title>
+  <rect width="180" height="180" fill="#6a4be6"/>
+  <g transform="translate(34 36) scale(3.5)">
+    <path fill="#fff" d="M9 2h14a7 7 0 0 1 7 7v10a7 7 0 0 1-7 7h-8.2l-6.1 5.2a1 1 0 0 1-1.7-.8V25.7A7 7 0 0 1 2 19V9a7 7 0 0 1 7-7z"/>
+    <rect x="8" y="14" width="4" height="7" rx="1.5" fill="#6a4be6"/>
+    <rect x="14" y="10.5" width="4" height="10.5" rx="1.5" fill="#6a4be6"/>
+    <rect x="20" y="7" width="4" height="14" rx="1.5" fill="#f2a900"/>
+  </g>
+</svg>

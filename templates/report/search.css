@@ -1,0 +1,64 @@
+/* Search inside a report (templates/report/search.js): a box inline at the top of the content; the content below filters in place. */
+/* the Search button is its own icon button just left of the middle switch (.sbtn below); search.js centres the pair over the report column */
+#srbar{position:sticky;top:60px;z-index:20;margin:0 -10px 14px;padding:10px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:var(--shadow)}
+#srbar[hidden]{display:none}html.in-hub #srbar{top:8px}
+/* the list views hide everything in the content but the list: the search box stays */
+html.hlv main.doc>#srbar:not([hidden]){display:block!important}
+/* typing in the report view: the report gives way to the results */
+html.srf main.doc>:not(#srbar):not(#srres){display:none!important}
+#srbar .sr-top{display:flex;align-items:center;gap:8px}
+#srbar .sr-ic{flex:none;display:inline-flex;color:var(--mut);margin-left:4px}
+#srq{flex:1;min-width:0;font:inherit;font-size:16px;min-height:40px;padding:0 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);-webkit-appearance:none;appearance:none}
+#srq:focus{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}#srq::-webkit-search-cancel-button{display:none}
+#srbar .sr-n{font-size:12px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+#srbar .sr-x{font:inherit;font-size:12.5px;min-height:32px;padding:0 10px;border:1px solid var(--bd);border-radius:8px;background:none;color:var(--mut);cursor:pointer}#srbar .sr-x:hover{color:var(--fg);border-color:var(--acc)}
+/* the small filter row under the box (report view only: a list view has its own chips) */
+#srbar .sr-f{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}#srbar.lv .sr-f{display:none}
+#srbar .sr-chips{display:flex;flex-wrap:wrap;gap:4px}
+/* "Searching in: <section> ✕" (set from the outline) */
+#srscope{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12px;min-height:26px;max-width:100%;padding:0 9px;border:1px solid var(--acc);border-radius:13px;background:color-mix(in srgb,var(--acc) 10%,transparent);color:var(--fg);cursor:pointer;white-space:nowrap;overflow:hidden}
+#srscope[hidden]{display:none}#srscope b{font-weight:600;overflow:hidden;text-overflow:ellipsis}#srscope .sr-sx{color:var(--mut);font-size:11px}#srscope:hover .sr-sx{color:var(--fg)}
+/* the outline while searching: a match count on each section; the chosen section is marked; sections with none fade */
+nav.outline.sr-counting a{position:relative;padding-right:38px}
+nav.outline a .sr-oc{position:absolute;right:8px;top:6px;min-width:20px;padding:0 6px;border-radius:9px;background:var(--mark);color:var(--markf);font-size:11px;font-weight:600;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+nav.outline a.sr-zero:not(.sr-in){opacity:.5}
+nav.outline.sr-counting a{cursor:pointer}nav.outline a.sr-in{box-shadow:inset 0 0 0 1.5px var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);color:var(--fg)}
+#srbar .chip{border:1px solid var(--bd);min-height:26px;font-weight:500;color:var(--fg);background:none}#srbar .chip b{font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
+#srbar .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}#srbar .chip.on b{color:#fff}
+:root[data-theme="dark"] #srbar .chip.on,:root[data-theme="dark"] #srbar .chip.on b{color:#10131a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #srbar .chip.on,:root:not([data-theme="light"]) #srbar .chip.on b{color:#10131a}}
+/* results: snippets grouped by section, Jump on hover or keyboard, always on touch */
+#srres[hidden]{display:none}#srres{min-height:50vh}
+#srres .sr-sec{font-size:12px;color:var(--mut);border-top:1px solid var(--bd);padding:10px 0 4px;margin-top:6px;font-weight:600}#srres .sr-sec:first-child{border-top:none;margin-top:0;padding-top:0}
+#srres .sr-r{display:flex;gap:10px;align-items:flex-start;padding:8px;margin:0 -8px;border-radius:8px;cursor:pointer;min-height:44px;-webkit-user-select:none;user-select:none}
+#srres .sr-r:hover,#srres .sr-r.sr-on{background:var(--dir)}#srres .sr-r.sr-on{box-shadow:inset 2px 0 0 var(--facc,var(--acc))}
+#srres .sr-b{flex:1;min-width:0}#srres .sr-s{overflow-wrap:anywhere}#srres .sr-s mark{background:var(--mark);color:var(--markf);border-radius:3px;padding:0 1px;font-weight:600}
+#srres .sr-m{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12px;color:var(--mut);min-width:0}
+#srres .sr-k{flex:none;font-size:11px;font-weight:600;padding:0 7px;border-radius:9px;line-height:18px;background:var(--dir);color:var(--mut)}#srres .sr-r:hover .sr-k,#srres .sr-r.sr-on .sr-k{background:var(--card)}
+#srres .sr-k.k-table,#srres .sr-r:hover .sr-k.k-table{background:var(--info);color:var(--infof)}#srres .sr-k.k-comment,#srres .sr-r:hover .sr-k.k-comment{background:var(--mid);color:var(--midf)}#srres .sr-k.k-decision,#srres .sr-r:hover .sr-k.k-decision{background:var(--ok);color:var(--okf)}#srres .sr-k.k-highlight,#srres .sr-r:hover .sr-k.k-highlight{background:var(--mark);color:var(--markf)}
+/* "2/2 words": how many of the typed words this result holds (full = all of them) */
+#srres .sr-w{flex:none;font-size:11px;font-weight:600;padding:0 7px;border-radius:9px;line-height:18px;border:1px solid var(--bd);color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+#srres .sr-w.full{border-color:var(--sok);color:var(--okf);background:var(--ok)}
+#srres .sr-h,#srres .sr-q{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#srres .sr-h{flex:0 1 auto}#srres .sr-q{flex:1 1 0;font-style:italic}
+#srres .sr-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--hcol,var(--mark))}
+#srres .sr-j{flex:none;min-height:30px;opacity:0;transition:opacity .15s}#srres .sr-r:hover .sr-j,#srres .sr-r.sr-on .sr-j{opacity:1}
+.sr-empty{padding:18px 4px;color:var(--mut);font-size:14px}.sr-empty .btn{margin-left:6px;color:var(--acc)}
+#srres .sr-more{display:block;margin:10px auto;color:var(--acc)}
+/* a Decisions / Highlights list while filtering: rows that do not match leave; ↑ ↓ mark the current one */
+#hlview .sr-hide{display:none!important}#hlview .hrow.sr-on{background:var(--dir);box-shadow:inset 2px 0 0 var(--facc,var(--acc))}#hlview .hrow.sr-on .hjp{opacity:1}
+/* the place a result jumps to: the block flashes, the matched words stay marked for a few seconds */
+.sr-flash{animation:srfl 1.8s ease-out 1}tr.sr-flash{animation:none}tr.sr-flash>td,tr.sr-flash>th{animation:srflc 1.8s ease-out 1}
+@keyframes srflc{0%,40%{background-color:color-mix(in srgb,var(--acc) 22%,transparent)}100%{background-color:transparent}}
+@keyframes srfl{0%,40%{background-color:color-mix(in srgb,var(--acc) 22%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent)}100%{background-color:transparent;box-shadow:0 0 0 3px transparent}}
+::highlight(sr-hit){background-color:var(--mark);color:var(--markf)}
+@media (prefers-reduced-motion:reduce){.sr-flash,tr.sr-flash>td,tr.sr-flash>th{animation:none;outline:2px solid var(--acc);outline-offset:2px}#srres .sr-j{transition:none}}
+@media (hover:none){#srres .sr-j{opacity:1;min-height:28px;padding:0 10px;font-size:12px}#srbar .chip{min-height:32px;padding:0 11px;font-size:13px}#srscope{min-height:32px;font-size:13px}#srbar .sr-x{min-height:40px}}
+/* the Search icon button, just left of the switch (the hub bar has the same rules in templates/hub.html) */
+.sbtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:var(--seg-r,10px);background:none;color:var(--mut);cursor:pointer;transition:background .15s,color .15s}
+.sbtn[hidden]{display:none}.sbtn:hover{color:var(--fg);background:var(--dir)}.sbtn.on{color:var(--facc,var(--acc));border-color:var(--facc,var(--acc));background:color-mix(in srgb,var(--facc,var(--acc)) 14%,transparent)}
+.sbtn:focus{outline:none}.sbtn:focus-visible{outline:2px solid var(--facc,var(--acc));outline-offset:1px}.sbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+/* a phone: the icon and the three switch buttons keep a tappable size instead of being squeezed */
+@media (max-width:600px){.top .sbtn{width:34px;height:36px}}
+@media (max-width:420px){.top .vseg .vb{flex:none;min-width:30px;padding:0 5px;justify-content:center}}
+@media (max-width:700px){#srbar{margin:0 0 12px}} /* the chip row wraps on a phone: every chip is in view, none is cut off */
+@media print{#srbar,#srres{display:none!important}html.srf main.doc>:not(#srbar):not(#srres){display:revert!important}}

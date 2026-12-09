@@ -1,0 +1,16 @@
+{
+  "name": "agentdochub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent doc hub: agents write Markdown reports, people comment, agents reply and edit.",
+  "license": "MIT",
+  "packageManager": "pnpm@10.34.5",
+  "scripts": {
+    "test": "node --test scripts/__tests__/*.test.mjs",
+    "e2e": "node scripts/__tests__/run-e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.60.0"
+  }
+}

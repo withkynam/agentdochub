@@ -5,6 +5,7 @@
 //   REPORT_TZ_LABEL   short label after times ("UTC")        default: the zone's short name
 //   REPORT_AUTHOR     author on new reports                  default: session name or $USER
 //   REPORT_HUB_LABEL  launchd label (macOS auto-start)       default com.agent-reports.hub
+//   REPORT_REPO       repo for the composer's "/" skills and "@" files   default: the folder the hub runs in
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,7 +30,7 @@ export const config = {
   get author() { return pick('REPORT_AUTHOR') || file.author || pick('CLAUDE_SESSION_NAME') || pick('USER') || 'agent'; },
   get launchdLabel() { return pick('REPORT_HUB_LABEL') || file.launchdLabel || 'com.agent-reports.hub'; },
   get logName() { return file.logName || ''; },
-  get repo() { return home(file.repo || '') || process.cwd(); },
+  get repo() { return home(pick('REPORT_REPO') || file.repo || '') || process.cwd(); },
 };
 
 function parts(d, withYear) {

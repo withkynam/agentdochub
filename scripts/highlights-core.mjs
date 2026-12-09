@@ -32,7 +32,8 @@ export function live(doc, id) {
 }
 
 // Pure part: apply one op to the doc (mutates) and return {doc, id}.
-// ops: add {anchor, color, context?}, recolor {id, color}, remove {id} (soft), restore {id}.
+// ops: add {anchor, color, context?}, recolor {id, color}, remove {id} (soft), restore {id},
+// reanchor {id, anchor} (moved or re-attached), detach {id, why?} (its text is gone).
 // `note` needs the comments file, so it lives in applyToFile.
 // ctx {at, by} comes from the log line (replay); op.hid fixes the new id.
 export function apply(doc, op, ctx = {}) {
@@ -60,6 +61,22 @@ export function apply(doc, op, ctx = {}) {
       const h = find(doc, op.id);
       delete h.deleted;
       delete h.removedWith;
+      return { doc, id: h.id };
+    }
+    case 'reanchor': {
+      // the report was edited (or the reader pressed Re-attach): point the highlight at its new text;
+      // origQuote keeps what the reader first highlighted
+      const h = live(doc, op.id), a = cleanAnchor(op.anchor);
+      if (!h.origQuote && h.anchor.quote !== a.quote) h.origQuote = h.anchor.quote;
+      h.anchor = a;
+      delete h.detached;
+      delete h.detachWhy;
+      return { doc, id: h.id };
+    }
+    case 'detach': { // its text is gone from the report: listed under "lost its place" until re-attached or removed
+      const h = find(doc, op.id);
+      if (!h.detached) h.detached = at;
+      if (op.why) h.detachWhy = String(op.why).replace(/\s+/g, ' ').trim().slice(0, 300);
       return { doc, id: h.id };
     }
     case 'note': { // replay only: the comment itself is in the comments log

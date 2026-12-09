@@ -20,6 +20,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const results = [];
 const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' - ' + extra : ''}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// One fixed "you" for this test process (it writes the setup comments), the CLI and the hub: on a cloud VM the hub's
+// "you" (a GitHub identity) is not the "no git user" who wrote the setup comment, so the reply was never "for you".
+process.env.REPORT_GIT_NAME = 'Test Reader'; process.env.REPORT_GIT_EMAIL = 'test.reader@example.com';
 
 function store() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ny-ui-'));
@@ -57,6 +60,27 @@ async function run(label, viewport, scheme) {
     check(`${label}: title says Inbox`, (await page.textContent('#title')) === 'Inbox');
     const rowTxt = await page.textContent('#needs .nyr[data-kind="reply"]');
     check(`${label}: reply row has title, text, owner, age`, /Inbox audit/.test(rowTxt) && /80 ms cold/.test(rowTxt) && /lane-inbox/.test(rowTxt) && /(now|min)/.test(rowTxt), rowTxt.slice(0, 120));
+    // inbox-stepper: the shared stepper steps through the items (same look as the report page's)
+    const pos = () => page.textContent('#nyPos');
+    const dis = () => page.$eval('#nyPrev', (p) => [p.disabled, document.querySelector('#nyNext').disabled]);
+    check(`${label}: stepper shown, "0 / 4", both buttons enabled`, (await pos()) === '0 / 4' && (await dis()).join() === 'false,false', await pos());
+    await page.click('#nyNext');
+    const cur0 = await page.$$eval('#needs .nyr', (rs) => rs.findIndex((r) => r.classList.contains('cur')));
+    check(`${label}: Next marks the first item, "1 / 4", focus on its Open`, (await pos()) === '1 / 4' && cur0 === 0 && (await page.evaluate(() => document.activeElement && document.activeElement.closest('.nyr') === document.querySelectorAll('#needs .nyr')[0])), await pos());
+    for (let i = 0; i < 3; i++) await page.click('#nyNext');
+    check(`${label}: at the end "4 / 4", Next still enabled`, (await pos()) === '4 / 4' && (await dis())[1] === false, await pos());
+    // stepper-wrap: Next on the last item goes to the first, Previous on the first goes to the last
+    await page.click('#nyNext');
+    check(`${label}: Next at the end wraps to "1 / 4"`, (await pos()) === '1 / 4' && (await page.$$eval('#needs .nyr', (rs) => rs.findIndex((r) => r.classList.contains('cur')))) === 0, await pos());
+    await page.click('#nyPrev');
+    check(`${label}: Previous at the start wraps to "4 / 4"`, (await pos()) === '4 / 4' && (await page.$$eval('#needs .nyr', (rs) => rs.findIndex((r) => r.classList.contains('cur')))) === 3, await pos());
+    await page.click('#nyPrev');
+    check(`${label}: Previous steps back, "3 / 4"`, (await pos()) === '3 / 4');
+    const look = await page.$eval('#nyNext', (b) => { const s = getComputedStyle(b); return [s.width, s.height, s.borderRadius].join(' '); });
+    check(`${label}: same stepper as the report page (28 px squares, 8 px corners)`, look === '28px 28px 8px', look);
+    await page.screenshot({ path: path.join(SHOTS, `lane4-${label}-stepper.png`) });
+    await page.click('#nyPrev'); await page.click('#nyPrev'); // back to the first item ("1 / 4"; Previous stays enabled: it wraps)
+    check(`${label}: back at the start "1 / 4", Previous still enabled`, (await pos()) === '1 / 4' && (await dis())[0] === false, await pos());
     await page.screenshot({ path: path.join(SHOTS, `lane4-${label}-list.png`) });
     if (viewport.width < 900) {
       await page.click('#sideBtn'); await sleep(350);

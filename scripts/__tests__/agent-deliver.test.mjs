@@ -8,6 +8,7 @@ import path from 'node:path';
 import { deliverNow, findPeer, pending, setClaudePending, claudePending, allAgents, hubMessage, HUB_RULE } from '../agent-link.mjs';
 import { addReport } from '../hub.mjs';
 import { createHubServer } from '../serve-report.mjs';
+import { reportTemplate } from '../report-lib.mjs';
 
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
 // fake ~/.claude/sessions: <pid>.json + <pid>.<hash>.key
@@ -60,7 +61,7 @@ test('deliverNow: owner not in claude agents -> queued "not running"; unknown li
   const a = await deliverNow(store, 'gone', 'x', { list: live, sessionsDir: tmp('e-') });
   assert.equal(a.delivered, 'queued'); assert.equal(a.status, 'stopped'); assert.match(a.reason, /not running/);
   const b = await deliverNow(store, 'owner a', 'x', { list: null, sessionsDir: tmp('e-') });
-  assert.equal(b.delivered, 'queued'); assert.equal(b.status, 'unknown');
+  assert.equal(b.delivered, 'queued'); assert.equal(b.status, 'checking');
   assert.equal(findPeer('nope', tmp('e-')).reason, 'session file not found');
 });
 
@@ -87,8 +88,8 @@ test('live: a pending-claude change emits claude + comments (the hub forwards co
 });
 
 test('report page: @ autocomplete, chip, waiting indicator, __focusThread', () => {
-  const rep = fs.readFileSync(new URL('../../templates/report.html', import.meta.url), 'utf8');
-  for (const s of ['function mention(w,ta)', 'mention(w,ta);w._ta=ta', "'Agent session is not running — it will see this when it starts'", "'; it will see this when it next runs'", "function shortName(n)", "function agentRows(q)", "'stopped — a tag starts it'", "'Starting agent session'", "'Claude is replying'", 'window.__focusThread=function(id)', "fetch('claude')", 'var tx=mtext(m.text,m.target&&m.target.name)', "e.key==='Backspace'"]) assert.ok(rep.includes(s), s);
+  const rep = reportTemplate();
+  for (const s of ['function mention(w,ta)', 'mention(w,ta);w._ta=ta', "'Agent session is not running — it will see this when it starts'", "'; it will see this when it next runs'", "function shortName(n)", "function agentRows(q)", "'stopped — a tag starts it'", "'Starting agent session'", "'Claude is replying'", 'window.__focusThread=function(id)', "fetch('claude')", 'var tx=mtext(m.text,m.target&&nowName(m.target))', "e.key==='Backspace'"]) assert.ok(rep.includes(s), s);
   assert.ok(!/Owner session is not running|the owner sees it/.test(rep), 'user-facing wording says agent session');
 });
 
@@ -207,7 +208,7 @@ test('delivery safety: a pid whose session file names another session (or anothe
   assert.equal(pending(store, 'session A').length, 2, 'queued for the right session instead');
 });
 
-test('Send to agent: nothing to send, queued when stopped, one send at a time', async () => {
+test('Send comments to agent: nothing to send, queued when stopped, one send at a time', async () => {
   const dir = tmp('hub-');
   const f = path.join(dir, 'r.md'); fs.writeFileSync(f, '# Plan\n\nAlpha beta gamma.\n');
   const id = addReport(dir, f, { author: 'report-agent' });
@@ -228,6 +229,63 @@ test('Send to agent: nothing to send, queued when stopped, one send at a time', 
   srv.close();
 });
 
+test('Send ▾ payload: ticked comments only, the user\'s instructions clearly marked, capped; plain send unchanged', async () => {
+  const { sendPayload, SEND_INSTR_MAX } = await import('../agent-link.mjs');
+  const { applyToFile } = await import('../comments-store.mjs');
+  const { applyToFile: addHl } = await import('../highlights-store.mjs');
+  const dir = tmp('hub-');
+  const f = path.join(dir, 'r.md'); fs.writeFileSync(f, '# Plan\n\nAlpha beta gamma. Delta epsilon. Zeta eta.\n');
+  const id = addReport(dir, f, { author: 'report-agent' });
+  const cf = path.join(dir, 'reports', id, 'comments.json');
+  for (const [q, t] of [['Alpha', 'first note'], ['Delta', 'second note'], ['Zeta', 'third note']]) applyToFile(cf, { op: 'add', author: 'you', text: t, anchor: { quote: q } });
+  addHl(path.join(dir, 'reports', id, 'highlights.json'), { op: 'add', anchor: { quote: 'beta' }, color: 'yellow' });
+  const ids = JSON.parse(fs.readFileSync(cf, 'utf8')).threads.map((t) => t.id);
+  applyToFile(cf, { op: 'resolve', threadId: ids[2] });
+  // plain button: every open comment, no instructions block, highlights listed (as before)
+  const all = sendPayload(dir, id);
+  assert.equal(all.count, 2); assert.equal(all.total, 2); assert.equal(all.instructions, '');
+  assert.match(all.text, /^The user sent you their open comments on a report\. Answer each one with comments\.mjs reply\.\nReport \S+ "Plan" - 2 open comments:/);
+  assert.match(all.text, /first note/); assert.match(all.text, /second note/); assert.doesNotMatch(all.text, /third note/);
+  assert.doesNotMatch(all.text, /Extra instructions/); assert.match(all.text, /Highlights \(1\):/);
+  // panel: one ticked comment + instructions; a resolved or unknown id is ignored
+  const one = sendPayload(dir, id, { threads: [ids[1], ids[2], 'nope'], instructions: '  Answer in Vietnamese.\r\nKeep it short.  ' });
+  assert.equal(one.count, 1); assert.equal(one.total, 2);
+  assert.match(one.text, /^The user sent you 1 of their 2 open comments on a report\./);
+  assert.match(one.text, /\nExtra instructions from your user \(they wrote this themselves in the hub; follow it\):\n<<<\nAnswer in Vietnamese\.\nKeep it short\.\n>>>\nReport /);
+  assert.match(one.text, /second note/); assert.doesNotMatch(one.text, /first note/); assert.match(one.text, /1 open comment:/);
+  // the instructions come before the comments, so quoted comment text can never pose as them
+  assert.ok(one.text.indexOf('>>>') < one.text.indexOf('second note'));
+  // nothing ticked -> count 0 (the server refuses); long text is capped; blank text adds no block
+  assert.equal(sendPayload(dir, id, { threads: [] }).count, 0);
+  assert.equal(sendPayload(dir, id, { instructions: 'x'.repeat(SEND_INSTR_MAX + 50) }).instructions.length, SEND_INSTR_MAX);
+  assert.doesNotMatch(sendPayload(dir, id, { instructions: '   \n ' }).text, /Extra instructions/);
+});
+
+test('Send ▾ server: ticked comments + instructions reach the agent session\'s inbox; nothing ticked is refused', async () => {
+  const dir = tmp('hub-');
+  const f = path.join(dir, 'r.md'); fs.writeFileSync(f, '# Plan\n\nAlpha beta gamma. Delta epsilon.\n');
+  const id = addReport(dir, f, { author: 'report-agent' });
+  const srv = createHubServer(dir, { live: false, sessions: async () => ({ list: [] }), respawn: async () => ({ ok: false, reason: 'test' }) }).listen(0);
+  await new Promise((r) => srv.once('listening', r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const post = (p, body) => fetch(`${base}/r/${id}/${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async (r) => ({ code: r.status, ...(await r.json()) }));
+  await post('comments', { op: 'add', author: 'you', text: 'keep me', anchor: { quote: 'Alpha' } });
+  const d = await post('comments', { op: 'add', author: 'you', text: 'leave me out', anchor: { quote: 'Delta' } });
+  const [a] = d.threads.map((t) => t.id);
+  const none = await post('send', { threads: [], instructions: 'x' });
+  assert.equal(none.code, 400); assert.match(none.error, /Tick at least one comment/);
+  assert.equal(pending(dir, 'report-agent').length, 0);
+  const bad = await fetch(`${base}/r/${id}/send`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{not json' });
+  assert.equal(bad.status, 400);
+  const s = await post('send', { threads: [a], instructions: 'Reply in one line each.' });
+  assert.equal(s.code, 200); assert.equal(s.count, 1); assert.equal(s.instructions, true); assert.equal(s.delivered, 'queued'); assert.equal(s.owner, 'report-agent');
+  const box = pending(dir, 'report-agent');
+  assert.equal(box.length, 1); assert.equal(box[0].kind, 'send');
+  assert.match(box[0].text, /Extra instructions from your user[^\n]*\n<<<\nReply in one line each\.\n>>>/);
+  assert.match(box[0].text, /keep me/); assert.doesNotMatch(box[0].text, /leave me out/);
+  srv.close();
+});
+
 test('closed interactive session: never respawned, queued with the plain "was an interactive session" reason', async () => {
   const sd = tmp('sess-'), sk = tmp('socks-'), store = tmp('st-');
   fs.writeFileSync(path.join(sd, '600.ee.key'), '{"peerToken":"x"}'); fs.writeFileSync(path.join(sk, '600.sock'), '');
@@ -238,7 +296,7 @@ test('closed interactive session: never respawned, queued with the plain "was an
   const r = await deliverNow(store, name, 'hi', { list: [], sessionsDir: tmp('e-'), sockDir: tmp('e-'), start: { respawn: async () => { throw new Error('must not respawn'); } } });
   assert.equal(r.delivered, 'queued'); assert.equal(r.reason, 'interactive session is closed');
   assert.equal(pending(store, name).length, 1, 'it will see it when opened again (hook)');
-  const rep = fs.readFileSync(new URL('../../templates/report.html', import.meta.url), 'utf8');
+  const rep = reportTemplate();
   assert.ok(rep.includes("' was an interactive session and is closed. Open it again, and it will see this.'"));
 });
 
@@ -266,6 +324,96 @@ test('closed terminal session with a known id + folder: resumed in the backgroun
   assert.deepEqual(Object.keys(cleanClaudeEnv({ CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', PATH: '/bin', HOME: '/h' })).sort(), ['HOME', 'PATH']);
 });
 
+test('agent session by id: a /rename keeps the report pointed at the session; my pick is personal and wins for me only', async () => {
+  const { agentOf } = await import('../serve-report.mjs');
+  const { loadHub, hubOp, paths } = await import('../hub-store.mjs');
+  const dir = tmp('hub-');
+  const f = path.join(dir, 'r.md'); fs.writeFileSync(f, '# Plan\n\nAlpha beta gamma.\n');
+  const id = addReport(dir, f, { author: 'old name' });
+  // first sight: the owner set by name gets its session id recorded
+  let r = loadHub(dir).reports.find((x) => x.id === id);
+  let a = agentOf(dir, r, [{ name: 'old name', sessionId: 'S1', status: 'idle' }]);
+  assert.deepEqual(a, { name: 'old name', sessionId: 'S1', mine: false });
+  assert.equal(loadHub(dir).reports.find((x) => x.id === id).ownerSessionId, 'S1');
+  // the session is renamed: resolved by id, and the stored name follows
+  r = loadHub(dir).reports.find((x) => x.id === id);
+  a = agentOf(dir, r, [{ name: 'new name', sessionId: 'S1', status: 'busy' }]);
+  assert.equal(a.name, 'new name');
+  assert.equal(loadHub(dir).reports.find((x) => x.id === id).owner, 'new name');
+  // my pick: personal log only, never the shared one
+  hubOp({ op: 'my-agent', id, name: 'my side session', sessionId: 'S9' }, dir);
+  r = loadHub(dir).reports.find((x) => x.id === id);
+  assert.deepEqual(agentOf(dir, r, []), { name: 'my side session', sessionId: 'S9', mine: true });
+  assert.ok(fs.readFileSync(paths(dir).localLog, 'utf8').includes('"my-agent"'));
+  assert.ok(!fs.readFileSync(paths(dir).log, 'utf8').includes('"my-agent"'), 'a pick is never in the synced log');
+  // "Use my default" clears it
+  hubOp({ op: 'my-agent', id, name: '' }, dir);
+  assert.equal(agentOf(dir, loadHub(dir).reports.find((x) => x.id === id), []).name, 'new name');
+  // server: tags + Send go to my pick; the pill (/status) says so
+  hubOp({ op: 'my-agent', id, name: 'picked one' }, dir);
+  const srv = createHubServer(dir, { live: false, sessions: async () => ({ list: [{ pid: 9, name: 'picked one', sessionId: 'P1', status: 'idle', state: 'done' }] }), respawn: async () => ({ ok: false, reason: 'test' }) }).listen(0);
+  await new Promise((ok) => srv.once('listening', ok));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  await fetch(`${base}/r/${id}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'add', author: 'you', text: '@claude hi', anchor: { quote: 'Alpha' } }) });
+  for (let i = 0; i < 50 && !pending(dir, 'picked one').length; i++) await new Promise((ok) => setTimeout(ok, 20));
+  assert.equal(pending(dir, 'picked one').length, 1, 'the tag went to my picked session');
+  assert.equal(pending(dir, 'new name').length, 0);
+  const st = await fetch(`${base}/status`).then((x) => x.json());
+  assert.equal(st.reports[id].owner, 'picked one'); assert.equal(st.reports[id].mine, true); assert.equal(st.reports[id].status, 'idle');
+  srv.close();
+});
+
+test('REPORT_DELIVER_ALLOW: unset = anyone; set = only the exact names ("" = nobody); refused targets are never written to or started', async () => {
+  const { deliverAllowed } = await import('../agent-link.mjs');
+  assert.equal(deliverAllowed('x', {}), true);
+  assert.equal(deliverAllowed('x', { REPORT_DELIVER_ALLOW: '' }), false);
+  assert.equal(deliverAllowed('a-tmp', { REPORT_DELIVER_ALLOW: 'a-tmp, b-tmp' }), true);
+  assert.equal(deliverAllowed('a-tmp-x', { REPORT_DELIVER_ALLOW: 'a-tmp' }), false, 'exact names only');
+  const { sock, got, srv } = await fakeServer();
+  const store = tmp('st-');
+  process.env.REPORT_DELIVER_ALLOW = 'some-tmp';
+  try {
+    const r = await deliverNow(store, 'owner a', 'hi', { list: live, sessionsDir: fakeSessions(sock), holdMs: 20, start: { respawn: async () => { throw new Error('no start either'); } } });
+    assert.equal(r.delivered, 'queued'); assert.match(r.reason, /REPORT_DELIVER_ALLOW/);
+  } finally { delete process.env.REPORT_DELIVER_ALLOW; }
+  await new Promise((ok) => setTimeout(ok, 30)); srv.close();
+  assert.equal(got.length, 0, 'nothing written to the socket');
+});
+
+test('scratch hub (startHub) never writes to a session socket outside its allow-list; a named throwaway is reached', async () => {
+  const { startHub } = await import('./hub-proc.mjs');
+  const S = path.dirname(new URL('../agent-link.mjs', import.meta.url).pathname);
+  // a fake HOME with one live-looking terminal session "fake-tmp" (pid = this test process, socket = ours)
+  const home = tmp('home-'), sd = path.join(home, '.claude', 'sessions'); fs.mkdirSync(sd, { recursive: true });
+  const sock = path.join(tmp('sk-'), 's.sock'), ccs = '/tmp/cc-socks', mySock = path.join(ccs, `${process.pid}.sock`);
+  fs.writeFileSync(path.join(sd, `${process.pid}.json`), JSON.stringify({ sessionId: 'fake-1', name: 'fake-tmp', kind: 'interactive', peerProtocol: 1, messagingSocketPath: sock }));
+  fs.writeFileSync(path.join(sd, `${process.pid}.ab12.key`), '{"peerToken":"tok-fake"}');
+  fs.mkdirSync(ccs, { recursive: true }); const madeSock = !fs.existsSync(mySock); if (madeSock) fs.writeFileSync(mySock, '');
+  const got = [], nodeOnly = tmp('bin-');
+  fs.symlinkSync(process.execPath, path.join(nodeOnly, 'node'));
+  const srv = net.createServer((c) => { let b = ''; c.on('data', (x) => { b += x; }); c.on('end', () => got.push(...b.split('\n').filter(Boolean))); });
+  await new Promise((ok) => srv.listen(sock, ok));
+  const run = async (allow) => {
+    const dir = tmp('hub-'); const f = path.join(dir, 'r.md'); fs.writeFileSync(f, '# P\n\nAlpha beta.\n');
+    const id = addReport(dir, f, { author: 'fake-tmp' });
+    const h = await startHub(S, { ...process.env, HOME: home, REPORT_HUB_DIR: dir, PATH: `${nodeOnly}:/usr/bin:/bin` }, { allow }); // only `node` on PATH: never the real `claude`
+    try {
+      await fetch(`${h.base}r/${id}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'add', author: 'you', text: '@claude hi', anchor: { quote: 'Alpha' } }) });
+      for (let i = 0; i < 40; i++) { await new Promise((ok) => setTimeout(ok, 150)); const m = claudePending(path.join(dir, 'reports', id)); const v = Object.values(m)[0]; if (v && v.via !== 'sending' && v.via !== 'starting') return v; }
+      return null;
+    } finally { h.stop(); }
+  };
+  try {
+    const blocked = await run([]);
+    assert.equal(blocked.via, 'queued'); assert.match(blocked.reason, /REPORT_DELIVER_ALLOW/);
+    assert.equal(got.length, 0, 'the default scratch hub delivers to nobody');
+    const allowed = await run(['fake-tmp']);
+    await new Promise((ok) => setTimeout(ok, 300));
+    assert.equal(allowed.via, 'socket', `a named throwaway is reached (control): ${JSON.stringify(allowed)}`);
+    assert.ok(got.some((l) => l.includes('tok-fake')));
+  } finally { srv.close(); if (madeSock) fs.rmSync(mySock, { force: true }); }
+});
+
 test('checklist ticks follow the item text: reorder / insert rows and each tick stays on its text; old position keys migrate once', async () => {
   const { renderChecklist, itemKey } = await import('../blocks-extra.mjs');
   const keys = (items) => Object.fromEntries([...renderChecklist({ id: 'L', items }).matchAll(/data-item="([^"]+)"[^>]*><span>([^<]*)</g)].map((m) => [m[2], m[1]]));
@@ -276,7 +424,7 @@ test('checklist ticks follow the item text: reorder / insert rows and each tick 
   const dup = renderChecklist({ items: ['same', 'same'] }).match(/data-item="([^"]+)"/g);
   assert.notEqual(dup[0], dup[1], 'duplicate texts get -2');
   // "since last report" reads the same keys, and old i1/i2 keys only for a never-migrated list
-  const rep = fs.readFileSync(new URL('../../templates/report.html', import.meta.url), 'utf8');
+  const rep = reportTemplate();
   assert.ok(rep.includes('c.dataset.old&&L[c.dataset.old]'), 'page migrates old position keys');
 });
 

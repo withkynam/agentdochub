@@ -66,7 +66,10 @@ test('hub: images copied into the report, served; checklist route; search across
   assert.match(fs.readFileSync(path.join(store, 'reports', id, 'report.md'), 'utf8'), /!\[phone\]\(assets\/shot\.png\)/);
   assert.deepEqual(search(store, 'zebra').map((x) => x.id), [id]);
   assert.deepEqual(search(store, 'rooms').map((x) => x.id), [id]);
-  assert.equal(search(store, 'zebra nothing').length, 0);
+  // search lane: ANY typed word matches now; each result says how many of the words it holds
+  assert.deepEqual(search(store, 'zebra nothing').map((x) => [x.n, x.words]), [[1, 2], [1, 2]]);
+  assert.equal(search(store, 'zebra qqqqzz').length, 1);
+  assert.equal(search(store, 'qqqqzz').length, 0);
   const srv = createHubServer(store).listen(0, '127.0.0.1');
   await new Promise((r) => srv.once('listening', r));
   const base = `http://127.0.0.1:${srv.address().port}`;

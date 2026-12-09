@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,6 +8,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { applyHub, hubOp, loadHub, purgeHub, paths } from '../hub-store.mjs';
 import { createHubServer } from '../serve-report.mjs';
+import { reportTemplate } from '../report-lib.mjs';
 process.env.REPORT_TZ = 'UTC';
 process.env.REPORT_TZ_LABEL = 'UTC';
 
@@ -135,8 +137,9 @@ test('hub page: pointer + touch drag, insertion line, Pinned on top, one header 
   assert.ok(html.indexOf("el('div','pins')") < html.indexOf("renderKeys(list,hub.top"), 'Pinned is drawn before folders');
   assert.match(html, /Copy comment reference/);
   assert.match(html, /id="focusBtn"/);
-  assert.match(html, /id="pdfBtn"/);
+  assert.match(html, /id="exportBtn"/);            // export lane: PDF became Export ▾ (one button, no split)
+  assert.doesNotMatch(html, /id="(pdfBtn|pdfMore)"/);
   assert.doesNotMatch(html, /id="(hubCmt|hubNeed|moreBtn|newTab)"/);
-  const rep = fs.readFileSync(new URL('../../templates/report.html', import.meta.url), 'utf8');
+  const rep = reportTemplate();
   assert.match(rep, /html\.in-hub \.top\{display:none\}/);
 });

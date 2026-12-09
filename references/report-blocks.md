@@ -38,7 +38,13 @@ A malformed block stops `hub.mjs add` / `render-report.mjs` with a "fix it like"
 | Health of several areas with owners | `scorecard` |
 | Jargon the reader may not know | `glossary` near the top |
 | "Do this", risks, wins, hints | callouts `[!needs-you]`, `[!warning]`, `[!done]`, `[!tip]` |
-| Proof from a screen | image `![what it shows](shot.png)` |
+| Proof from a screen (one wide screenshot) | image alone on its line `![what it shows](shot.png)` |
+| Before → after, reference → built | ` ```images pair ` |
+| Several screens of one flow (3 or more) | ` ```images gallery ` |
+| Extra proof most readers skip | ` ```images collapsed ` |
+| A phone screenshot, an icon, a shot per table row | image in a table cell, a list item or a sentence (small preview) |
+| A screenshot worth naming but not showing | a link `[the old screen](old.png)` (opens the viewer) |
+| Proof that moves (a flow, a bug repro) | video or GIF `![what it shows](clip.mp4)` |
 | Long tables, raw lists, logs | inside `<details>` |
 
 At most one visual per section. Every chart `title` states the takeaway ("Errors fell 40% after the fix", not "Errors by week"). Each section: one-line takeaway, then the visual, then folded detail.
@@ -270,6 +276,51 @@ All of these are shown in `examples/blocks-gallery.md`.
 ```
 ![Phone after the fix](shots/phone-after.png)
 ```
+
+**image layouts** (the size follows the position; no extra syntax)
+
+| Where the image is | How it shows | Use it for |
+|---|---|---|
+| Alone on its own line | Full width, caption under it. A tall or small image keeps its shape, centred. | One wide desktop screenshot |
+| In a table cell, a list item or a sentence | Small preview, 96 px tall at most | One shot per row or step; icons |
+| A link, `[text](shot.png)` | Just the words; a click opens the viewer | Proof to name, not show |
+
+````
+```images pair
+![Before](shots/before.png)
+![After](shots/after.png)
+```
+
+```images gallery
+![Step 1: cart](shots/cart.png)
+![Step 2: address](shots/address.png)
+![Step 3: pay](shots/pay.png)
+```
+
+```images collapsed Old screens, for reference
+![Old cart](shots/old-cart.png)
+![Old pay](shots/old-pay.png)
+```
+````
+
+| Block | Shows | When to use |
+|---|---|---|
+| `images pair` | Exactly 2 images side by side, the label above each, an arrow between. Stacks on a phone. | before → after, reference → built |
+| `images gallery` | A wrapping row of thumbnails, the label under each | 3 or more shots of one flow; any phone screenshots |
+| `images collapsed` | An "N images ▸" strip, closed until opened. Words after `collapsed` are its title. | Proof most readers skip |
+
+- The inside is plain Markdown images, one per line, so the file stays readable as text on GitHub (GitHub shows the block as code; the images only appear in the report).
+- Every image and every link to an image opens one viewer. ‹ › step through all images of the report in page order. Esc returns to the same place. Nothing opens a new tab.
+- The lint warns when a tall or narrow screenshot sits alone at full width, and when 4 or more images in a row are not in a gallery.
+- Look at the page after you add images. A phone screenshot alone on a line is the usual mistake: put two in a pair, or several in a gallery.
+
+**video / GIF** (copied in like images; .mp4 .webm .mov play inline at full width with controls, no autoplay, the first frame as poster; the caption sits under it; click or ⤢ opens the full-screen viewer)
+```
+![Checkout flow on a phone](shots/checkout.mp4)
+
+![Loading spinner](shots/spinner.gif)
+```
+Keep a clip under 10 MB (over 50 MB is refused). A file that is missing shows a fix-it line in the report.
 
 **folded detail**
 ```

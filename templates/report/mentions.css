@@ -1,0 +1,62 @@
+/* detached comments (text changed or removed): a quiet group at the top + Re-attach bar */
+.sech.dethead{color:var(--midf)}.th.detached{border-style:dashed!important}.th .detacts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 10px;font-size:12.5px;color:var(--mut)}.th .detacts .dnote2{flex:1 1 100%}.th .detacts .btn{min-height:30px}
+#rabar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:70;display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:min(560px,calc(100vw - 24px));padding:10px 12px;border-radius:12px;background:var(--card);color:var(--fg);border:1px solid var(--bd);box-shadow:var(--shadow);font-size:13.5px}
+#rabar .ram{flex:1 1 220px}#rabar.err .ram{color:var(--badf)}#rabar .btn{min-height:32px}
+/* delete thread: inline confirm line inside the card */
+/* inlineui: the delete question is the shared card (templates/inline-ui.js); only its place in the thread is set here */
+.th .delc{margin:4px 0 10px}
+/* teammate author: avatar image over the initials */
+.av.mate{position:relative;overflow:hidden;background:var(--c1)}.av.mate img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+/* reply session name: one line, truncated, full name in the tooltip */
+.nm{min-width:0}.who.claude{display:flex!important;align-items:center;gap:5px;width:100%;min-width:0;white-space:nowrap}.who.claude .cl{flex:none}
+.who.claude .agn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.who.claude .agn.unk{color:var(--mut);font-weight:500}
+.who .adot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--bd)}.who .adot.s-working{background:#2f9e75}.who .adot.s-waiting{background:#d9a640}.who .adot.s-idle{background:var(--acc)}.who .adot.s-stopped{background:var(--mut)}.who .adot.s-error{background:#c0392b}
+/* @claude: mention chip, autocomplete, waiting indicator */
+.mention{display:inline;background:color-mix(in oklab,var(--acc) 16%,transparent);color:var(--acc);border-radius:5px;padding:0 3px;font-weight:600}
+.rin{position:relative}.rin .mx{position:absolute;left:0;top:0;right:0;pointer-events:none;white-space:pre-wrap;word-wrap:break-word;color:transparent;overflow:hidden;border-style:solid;border-color:transparent}
+.rin .mx mark{color:transparent;background:color-mix(in oklab,var(--acc) 22%,transparent);border-radius:4px}
+.rin.has-mx textarea{background:transparent!important;position:relative}
+#mentbox{position:fixed;z-index:60;min-width:220px;max-width:min(460px,calc(100vw - 16px));background:var(--card);border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;font-size:14px}
+#mentbox .mo{display:flex;gap:8px;align-items:center;width:100%;min-height:40px;padding:6px 10px;border:0;border-radius:7px;background:transparent;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+#mentbox .mo.sel,#mentbox .mo:hover{background:var(--dir)}#mentbox .mo b{color:var(--acc)}#mentbox .mo span{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cwait.fbk{flex-wrap:wrap}.cwait .fnote{flex:1 0 100%;color:var(--mut);font-size:11.5px;white-space:normal}
+/* "Work runs in: [Main chat] [Subagent] [Fork] [Background session]" under the Agent Session line (personal, per
+   report); the same segmented choice sits in the Edit popup (.edrun) */
+.mhead .runline{order:-1;flex:1 0 100%}
+.runline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:2px 4px 4px;min-width:0}
+.runline[hidden]{display:none}
+.runline .rll{font-size:12px;color:var(--mut)}
+/* 4 across when there is room, an even 2×2 in a narrow rail or on a phone (never one orphan on a 2nd row) */
+.runmode{display:grid;grid-template-columns:repeat(4,max-content);gap:0;padding:2px;border-radius:8px;background:var(--dir);max-width:100%}
+.runline{container-type:inline-size}
+@container (max-width:340px){.runmode{grid-template-columns:repeat(2,1fr);width:100%}}
+.runmode button{min-height:28px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--mut);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.runmode button[aria-checked="true"]{background:var(--card);color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.runmode button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+@media (pointer:coarse){.runmode button{min-height:40px;padding:0 10px}}
+.edcard .edrun{padding:0 8px 8px}
+.ownerbar{cursor:pointer;border-radius:8px}.ownerbar:hover,.ownerbar:focus-visible{background:var(--dir);outline:none}.ownerbar .ochg{color:var(--acc);margin-left:4px;text-decoration:underline;text-underline-offset:2px}.ownerbar.s-none .sdot{background:var(--bd)}
+#agentpick{position:fixed;z-index:61;display:flex;flex-direction:column;width:min(420px,calc(100vw - 16px));max-height:min(480px,calc(100vh - 16px));background:var(--card);border:1px solid var(--bd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;font-size:14px}
+#agentpick .aph{flex:none;font-size:12px;color:var(--mut);padding:4px 8px 6px}#agentpick .apw{color:var(--mut);padding:10px;font-size:13px;line-height:1.4}
+#agentpick .apq{flex:none;width:100%;min-height:36px;margin:0 0 4px;padding:0 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;font-size:14px;outline:none;-webkit-appearance:none;appearance:none}
+#agentpick .apq:focus{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 22%,transparent)}#agentpick .apq::placeholder{color:var(--mut)}
+#agentpick .apl{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#agentpick .apg{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;background:var(--card);font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);padding:8px 10px 4px}
+#agentpick .apg span{font-weight:500;letter-spacing:0;padding:0 6px;border-radius:9px;background:var(--dir)}
+#agentpick.busy .apo{pointer-events:none;opacity:.6}#agentpick mark{background:none;color:inherit;text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:3px}
+#agentpick .apx{display:none;flex:none;margin:-6px -6px -6px auto;width:44px;height:44px;border:0;border-radius:8px;background:none;color:var(--mut);font:inherit;font-size:15px;cursor:pointer}
+@media (pointer:coarse),(max-width:600px){#agentpick .aph{display:flex;align-items:center;gap:8px;padding-bottom:8px}#agentpick .apx{display:block}}
+@media (pointer:coarse){#agentpick .apq{font-size:16px;min-height:44px}}@media (max-width:480px){#agentpick .apo small{display:none}}
+#agentpick .apo{display:flex;gap:8px;align-items:center;width:100%;min-height:44px;padding:6px 10px;border:0;border-radius:7px;background:transparent;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+#agentpick .apo.on,#agentpick .apo:focus-visible{background:var(--dir);outline:none}#agentpick .apo.cur em{color:var(--acc)}#agentpick .apo em{font-style:normal;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#agentpick .apo span{color:var(--mut);margin-left:auto;white-space:nowrap}
+#agentpick .apd{flex:none;border-top:1px solid var(--bd);border-radius:0 0 7px 7px;color:var(--acc);margin-top:4px}#agentpick .apo{flex-shrink:0}
+#agentpick .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--mut)}#agentpick .dot.s-busy{background:var(--okf)}#agentpick .dot.s-waiting{background:var(--midf)}#agentpick .dot.s-idle{background:var(--acc)}#agentpick .dot.s-interactive{background:var(--acc);opacity:.6}#agentpick .dot.s-stopped{background:var(--bd)}
+.fuline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0 38px;font-size:12.5px;color:var(--mut)}.fuline .fut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fuline .fubtn{border:0;background:none;color:var(--acc);font:inherit;font-size:12.5px;padding:0 2px;min-height:32px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.fuline.off .fut{color:var(--midf)}
+#mentbox{max-height:min(360px,50vh);overflow:auto}#mentbox .mo.ra{flex-wrap:wrap}#mentbox .mo.ra span{white-space:normal;overflow:visible}#mentbox .mo em{font-style:normal;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}#mentbox .mo span{flex:1 1 auto;min-width:0}
+#mentbox .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--mut)}#mentbox .dot.s-busy{background:var(--okf)}#mentbox .dot.s-waiting{background:var(--midf)}#mentbox .dot.s-idle{background:var(--acc)}#mentbox .dot.s-interactive{background:var(--acc);opacity:.6}#mentbox .dot.s-stopped{background:var(--bd)}
+.cwait{display:flex;align-items:center;gap:6px;margin:8px 0 0 38px;font-size:13px;color:var(--mut)}.cwait.off{color:var(--midf)}
+.cwait .dots{display:inline-flex;gap:3px}.cwait .dots i{width:5px;height:5px;border-radius:50%;background:var(--acc);animation:cwd 1.2s infinite ease-in-out}.cwait .dots i:nth-child(2){animation-delay:.15s}.cwait .dots i:nth-child(3){animation-delay:.3s}
+@keyframes cwd{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.cwait .dots i{animation:none;opacity:.7}}
+.th.flash{box-shadow:0 0 0 2px var(--acc)}

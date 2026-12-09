@@ -14,6 +14,7 @@
 // Pages: ON by default from `team setup` (private repo -> sign-in shell only; public -> full site); `team pages off`.
 // When on, every sync that moved the shared branch rebuilds gh-pages.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -43,6 +44,8 @@ reports/*/checklist.json
 reports/*/decisions.json
 reports/*/reads.json
 reports/*/reads.log.jsonl
+reports/*/update-base.md
+reports/*/assets/att/.up-*
 .DS_Store
 `;
 export const GITATTRIBUTES = `*.log.jsonl merge=union
@@ -71,7 +74,10 @@ const reportIds = (dir) => { try { return fs.readdirSync(path.join(dir, 'reports
 
 // Rebuild every JSON view from its log (only files whose content changes are written) and re-render reports
 // whose report.html is missing or older than report.md. Returns {changed:[relative paths], rendered:[ids]}.
-export async function rebuild(dir = hubDir(), { render = true } = {}) {
+// force: ids to re-render whatever the file times say (a pull writes report.md and report.html in the same
+// moment, so mtimes cannot tell which one is current; sync passes every report whose report.md it changed).
+export async function rebuild(dir = hubDir(), { render = true, force = [] } = {}) {
+  const forced = new Set(force);
   const changed = [], rendered = [];
   const before = canon(loadHub(dir));
   if (fs.existsSync(paths(dir).log) || fs.existsSync(paths(dir).localLog)) {
@@ -90,7 +96,7 @@ export async function rebuild(dir = hubDir(), { render = true } = {}) {
     }
     const md = path.join(d, 'report.md'), html = path.join(d, 'report.html');
     const mt = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
-    if (render && fs.existsSync(md) && mt(html) < mt(md)) {
+    if (render && fs.existsSync(md) && (forced.has(id) || mt(html) < mt(md))) {
       try { const { renderInto } = await import('./hub.mjs'); renderInto(dir, id); rendered.push(id); } catch (e) { console.warn(`team rebuild render ${id}: ${e.message.split('\n')[0]}`); }
     }
   }
@@ -159,6 +165,7 @@ export function init(dir, remote, { push = true } = {}) {
   const seeded = seedBase(dir);
   // anything already tracked that is now personal/derived leaves the index (files stay on disk)
   tryGit(dir, ['rm', '-r', '-q', '--cached', '--ignore-unmatch', 'hub.json', 'hub.local.log.jsonl', 'inbox']);
+  dropSymlinks(dir);
   git(dir, ['add', '-A']);
   if (tryGit(dir, ['status', '--porcelain'])) git(dir, ['commit', '-q', '-m', 'report hub: team init']);
   if (tryGit(dir, ['config', '--get', 'remote.origin.url'])) git(dir, ['remote', 'set-url', 'origin', remote]);
@@ -176,7 +183,7 @@ export const joinLine = (repo) => `node ${path.join(skillRoot, 'scripts', 'hub.m
 // Pages is ON by default. Private reports repo: a separate PUBLIC repo <name>-hub holds only the app shell (free on
 // any plan; the shell reads the private repo with each reader's own token). --pages-on-repo serves the shell from the
 // private repo itself instead (needs a plan with private Pages). Public reports repo: the full site on that repo.
-export async function setup(dir, { repo, public: pub = false, pages = true, pagesOnRepo = false, gh = 'gh' } = {}) {
+export async function setup(dir, { repo, public: pub = false, pages = true, pagesOnRepo = false, gh = process.env.REPORT_GH_BIN || 'gh' } = {}) {
   let name = repo;
   if (!name) {
     const login = execFileSync(gh, ['api', 'user', '--jq', '.login'], { encoding: 'utf8' }).trim();
@@ -187,6 +194,63 @@ export async function setup(dir, { repo, public: pub = false, pages = true, page
   let pagesRes = null;
   if (pages) pagesRes = await enablePages(dir, { gh, repo: name, mode: pub ? 'public' : 'private', shellRepo: !pub && !pagesOnRepo });
   return { ...res, repo: name, join: joinLine(name), pages: pagesRes };
+}
+
+// `team setup --dry-run`: everything setup WOULD do, changing nothing (no repo, no push, no git init, no file
+// written in the store). gh is only asked read-only questions: who am I, does a repo with that name exist.
+// Returns { repo, visibility, exists, steps:[{what, cmd}], files:[{path, bytes}], pages:{...}, join, notes:[] }.
+export async function setupPlan(dir, { repo, public: pub = false, pages = true, pagesOnRepo = false, gh = process.env.REPORT_GH_BIN || 'gh' } = {}) {
+  const notes = [];
+  const ghRead = (args) => { try { return execFileSync(gh, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000 }).trim(); } catch { return null; } };
+  let name = repo;
+  if (!name) {
+    const login = ghRead(['api', 'user', '--jq', '.login']);
+    if (!login) notes.push('gh is not signed in (or not installed): run "gh auth login" first. The repo name below assumes your login.');
+    name = `${login || '<your-github-login>'}/agent-reports`;
+  }
+  const exists = (r) => ghRead(['api', `repos/${r}`, '--jq', '.full_name']) !== null;
+  const visibility = pub ? 'public' : 'private';
+  const shell = pages && !pub && !pagesOnRepo ? `${name}-hub` : null;
+  const taken = [name, shell].filter(Boolean).filter(exists);
+  if (taken.length) notes.push(`Already on GitHub: ${taken.join(', ')}. Setup would stop at "repo create"; pick another name with --repo owner/name.`);
+  const steps = [];
+  if (!repo) steps.push({ what: 'ask gh who you are (read only)', cmd: `${gh} api user --jq .login` });
+  steps.push({ what: `create the ${visibility} reports repo`, cmd: `${gh} repo create ${name} --${visibility} --description "Shared report hub (agent reports + comments)"` });
+  steps.push({ what: 'turn this store into a git repo (writes .gitignore + .gitattributes; personal files stay unshared)', cmd: `git init -b main; git add -A; git commit -m "report hub: team init"` });
+  steps.push({ what: `push every shared file below to ${name}`, cmd: `git remote add origin ${repoUrl(name)}; git push -u origin HEAD:main` });
+  let pageFiles = [];
+  if (pages) {
+    const host = shell || name;
+    if (shell) steps.push({ what: 'create the PUBLIC shell repo for the sign-in app (no report content goes there)', cmd: `${gh} repo create ${shell} --public --description "App shell for a private report hub (no report content here; readers sign in with GitHub)"` });
+    steps.push({ what: `push the ${pub ? 'full read-only site' : 'sign-in app shell'} to ${host} (branch gh-pages)`, cmd: `git push ${repoUrl(host)} gh-pages` });
+    steps.push({ what: `ask GitHub to serve ${host} as a website`, cmd: `${gh} api -X POST repos/${host}/pages -f source[branch]=gh-pages -f source[path]=/` });
+    // the exact site files: built into a temp folder (deleted again), never into the store
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-plan-site-'));
+    try {
+      const { buildSite } = await import('./pages.mjs');
+      await buildSite(dir, out, { repo: name, mode: pub ? 'public' : 'private' });
+      const walk = (d, pre = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name), `${pre}${e.name}/`) : [{ path: pre + e.name, bytes: fs.statSync(path.join(d, e.name)).size }]));
+      pageFiles = walk(out).sort((a, b) => a.path.localeCompare(b.path));
+    } finally { fs.rmSync(out, { recursive: true, force: true }); }
+  }
+  // the exact files the first push would carry: the store's files minus .gitignore, asked of git with a throwaway
+  // git dir (the store itself gets no .git)
+  const gd = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-plan-git-'));
+  let files = [];
+  try {
+    const ex = path.join(gd, 'exclude');
+    fs.writeFileSync(ex, GITIGNORE + '\nhub.json\nhub.local.log.jsonl\ninbox/\n');
+    const g = (args) => execFileSync('git', ['--git-dir', path.join(gd, 'git'), '--work-tree', dir, '-c', `core.excludesFile=${ex}`, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    execFileSync('git', ['init', '-q', '--bare', path.join(gd, 'git')], { stdio: 'ignore' });
+    execFileSync('git', ['--git-dir', path.join(gd, 'git'), 'config', 'core.bare', 'false'], { stdio: 'ignore' });
+    files = g(['add', '-n', '-A']).split('\n').map((l) => (l.match(/^add '(.+)'$/) || [])[1]).filter(Boolean)
+      .filter((f) => !f.startsWith('.git/'))
+      .map((f) => ({ path: f, bytes: (() => { try { return fs.statSync(path.join(dir, f)).size; } catch { return 0; } })() }));
+    for (const f of ['.gitignore', '.gitattributes']) if (!files.some((x) => x.path === f)) files.push({ path: f, bytes: 0, note: 'written by setup' });
+    files.sort((a, b) => a.path.localeCompare(b.path));
+  } finally { fs.rmSync(gd, { recursive: true, force: true }); }
+  notes.push('Logs (*.log.jsonl) may gain one "base" line per report on the first push, so older comments and decisions replay identically on every machine.');
+  return { repo: name, visibility, exists: taken, steps, files, pages: pages ? { host: shell || name, shellRepo: shell, mode: pub ? 'public' : 'private', url: pagesUrl(shell || name), files: pageFiles } : null, join: joinLine(name), notes };
 }
 
 const ghTry = (gh, args) => { try { execFileSync(gh, args, { stdio: ['ignore', 'pipe', 'pipe'] }); return null; } catch (e) { const m = String(e.stderr || e.message); return /already|409|exists/i.test(m) ? null : m.trim().split('\n').pop(); } };
@@ -226,7 +290,9 @@ export async function join(target, { dir, configure = true } = {}) {
   git(path.dirname(dest), ['clone', '-q', repoUrl(target), dest]);
   const res = await rebuild(dest);
   let config = null;
-  if (configure && path.resolve(hubDir()) !== dest) {
+  // REPORT_HUB_DIR pins the store and wins over the config file: then the config is left alone and the hint says
+  // what to change (tests and pinned setups never get report-kit.config.json rewritten)
+  if (configure && path.resolve(hubDir()) !== dest && !process.env.REPORT_HUB_DIR) {
     const cf = path.join(skillRoot, 'report-kit.config.json');
     const cur = readJson(cf, {});
     fs.writeFileSync(cf, JSON.stringify({ ...cur, storeDir: dest }, null, 2) + '\n');
@@ -287,12 +353,31 @@ const shortErr = (e) => String((e && (e.stderr || e.message)) || e).trim().split
 export function syncHelp(raw, remote = 'the team repo') {
   const m = String(raw || '');
   if (/Authentication failed|Permission denied|could not read Username|terminal prompts disabled|Repository not found|\b403\b/i.test(m)) return `GitHub refused access to ${remote}. Run "gh auth login" in a terminal, or ask the repo owner to add you as a collaborator. Your changes are saved here.`;
+  if (/index\.lock|Another git process/i.test(m)) return 'Another git program is using the team folder right now. Your changes are saved here; the hub will try again in a few seconds.';
   if (/could not finish the rebase/.test(m)) return 'Two edits collided and could not be merged by themselves. Nothing was lost; your version is kept on this computer. Try Sync again, or ask for help.';
   if (/Could not resolve host|unable to access|Connection (refused|reset|timed out)|timed out|Network is unreachable|Could not read from remote|does not appear to be a git repository|No such file|unable to connect/i.test(m)) return "Can't reach the team repo right now (offline?). Your changes are saved here and will sync by themselves when the connection is back.";
   if (/non-fast-forward|rejected/.test(m)) return 'Someone pushed at the same moment. The hub will try again in a few seconds; nothing to do.';
   return 'Sync stopped before it finished. Your changes are saved here; it will try again in 30 seconds.';
 }
+// A team store never holds symlinks: one committed by a teammate could point anywhere on this disk. Any symlink in
+// the store (ours, or one that came in with a pull) is removed before a commit, so the removal syncs too.
+export function dropSymlinks(dir) {
+  const out = [];
+  const walk = (d) => {
+    let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of es) {
+      if (e.name === '.git') continue;
+      const p = path.join(d, e.name);
+      if (e.isSymbolicLink()) { try { fs.unlinkSync(p); out.push(path.relative(dir, p)); } catch {} }
+      else if (e.isDirectory()) walk(p);
+    }
+  };
+  walk(dir);
+  if (out.length) console.warn(`team sync: removed ${out.length} symlink(s) from the store (not allowed): ${out.join(', ')}`);
+  return out;
+}
 async function commitAll(dir) {
+  dropSymlinks(dir);
   await gitA(dir, ['add', '-A']);
   if (!(await gitA(dir, ['status', '--porcelain']))) return false;
   const by = identity(dir);
@@ -342,6 +427,13 @@ async function doSync(dir, opts = {}) {
   let error = null, rebuilt = { changed: [], rendered: [] }, pages = prev.pages || null;
   const routed = []; // kept in the result for old callers: sync never delivers tags
   try {
+    // recover from a sync that was killed part-way: a stale index lock (no git has touched it for a minute) and a
+    // rebase left stopped are finished first; a fresh lock means another git is running, so this sync waits
+    const lock = path.join(dir, '.git', 'index.lock');
+    try { if (Date.now() - fs.statSync(lock).mtimeMs > 60000) fs.rmSync(lock, { force: true }); } catch {}
+    const leftOver = fs.existsSync(path.join(dir, '.git', 'rebase-merge')) || fs.existsSync(path.join(dir, '.git', 'rebase-apply'));
+    const startHead = leftOver ? await gitA(dir, ['rev-parse', 'ORIG_HEAD']).catch(() => '') : '';
+    if (leftOver) await resolveRebase(dir, notices);
     writeRepoFiles(dir); // migrates older team repos (report.html is committed now)
     // presence: this machine's heartbeat + advertised agent sessions (written at most every 5 min unless changed)
     try {
@@ -362,7 +454,11 @@ async function doSync(dir, opts = {}) {
       catch { await resolveRebase(dir, notices); }
     }
     const ingested = ingestOps(dir);
-    if (ingested || (pulled && (await gitA(dir, ['rev-parse', 'HEAD'])) !== before)) rebuilt = await rebuild(dir);
+    // reports whose report.md the pull changed: re-render them by content, not by file time
+    // (a recovered rebase counts from the commit the killed sync started from)
+    const from = startHead || before;
+    const mdMoved = async () => (await gitA(dir, ['diff', '--name-only', from, 'HEAD']).catch(() => '')).split('\n').map((f) => (f.match(/^reports\/([^/]+)\/report\.(md|html)$/) || [])[1]).filter(Boolean); // a pulled report.html is never trusted: re-render it from report.md here (sanitized)
+    if (leftOver || ingested || (pulled && (await gitA(dir, ['rev-parse', 'HEAD'])) !== before)) rebuilt = await rebuild(dir, { force: await mdMoved() });
     if (pulled) { try { refreshPeopleCache(dir); } catch {} } // people for @mentions (cached; refetched when older than 10 min)
     if (pulled) {
       await commitAll(dir); // anything written while we pulled
@@ -372,7 +468,8 @@ async function doSync(dir, opts = {}) {
           if (i) throw e;
           await gitA(dir, ['fetch', '-q', 'origin']);
           try { await gitA(dir, ['rebase', '-q', `origin/${branch}`]); } catch { await resolveRebase(dir, notices); }
-          rebuilt = await rebuild(dir);
+          rebuilt = await rebuild(dir, { force: await mdMoved() });
+          await commitAll(dir); // the re-rendered report.html goes out with this push
         }
       }
       // Pages: rebuild + push gh-pages on every sync where the shared branch moved since the last build
@@ -429,7 +526,15 @@ export async function footer(dir = hubDir(), { maxAge = 5000, agents } = {}) {
   const who = resolver(dir);
   const meCard = () => { const w = who({ name: me0.name, email: me0.email }) || {}; return { login: me0.login || w.login, name: me0.name, avatar: w.avatar || null, isMe: true, state: 'online', lastSeen: new Date().toISOString(), agents: { live: myAgents.total - n('stopped'), total: myAgents.total, busy: myAgents.busy } }; };
   // a local store still shows one person: me (git config / gh identity)
-  if (!isTeam(dir)) data = { local: true, label: 'Not shared', action: 'Set up team', people: [meCard()], online: 1, me: myself, myAgents };
+  // a local store shows the project's people too (collaborators of config.repo via gh, me first, online)
+  if (!isTeam(dir)) {
+    let known = [];
+    try { known = refreshPeopleCache(dir); } catch {}
+    const mc = meCard();
+    const ppl = known.map((p) => (p.isMe ? { ...mc, login: p.login || mc.login, avatar: p.avatar || mc.avatar } : { login: p.login, name: p.name, avatar: p.avatar, isMe: false, state: 'offline', lastSeen: null, agents: { live: 0, total: 0, busy: 0 } }));
+    if (!ppl.some((x) => x.isMe)) ppl.unshift(mc);
+    data = { local: true, label: 'Not shared', action: 'Set up team', people: ppl, online: 1, me: myself, myAgents };
+  }
   else {
     const s = status(dir), st = loadStatus(dir), slug = repoSlug(dir);
     const state = s.syncing ? 'syncing' : s.error ? 'offline' : st.lastConflictAt && Date.now() - Date.parse(st.lastConflictAt) < 10 * 60000 ? 'conflict' : 'synced';

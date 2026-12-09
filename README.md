@@ -1,4 +1,6 @@
-# vc-review-situation
+# agentdochub
+
+Formerly vc-review-situation; the old URL redirects.
 
 **A home for your coding agent's reports.** One local hub holds every report your agent writes, in tabs and
 folders like Arc. Select any text to leave a Google-Docs-style comment, then tell your agent "read my
@@ -12,12 +14,12 @@ your machine, and it needs nothing but Node.
 
 1. **Copy the skill** into your skills folder (all projects or one project):
    ```bash
-   git clone https://github.com/withkynam/vc-review-situation ~/.claude/skills/vc-review-situation
-   # or: git clone https://github.com/withkynam/vc-review-situation .claude/skills/vc-review-situation
+   git clone https://github.com/withkynam/agentdochub ~/.claude/skills/agentdochub
+   # or: git clone https://github.com/withkynam/agentdochub .claude/skills/agentdochub
    ```
 2. **Run the hub** (Node 18+):
    ```bash
-   node ~/.claude/skills/vc-review-situation/scripts/serve-report.mjs --hub   # http://127.0.0.1:4790/
+   node ~/.claude/skills/agentdochub/scripts/serve-report.mjs --hub   # http://127.0.0.1:4790/
    ```
    On macOS you can start it at login: `node scripts/hub-autostart.mjs install`.
 3. **Ask your agent for a report**: "write a report on what changed this week". It writes Markdown, adds it
@@ -45,9 +47,15 @@ Try the demo: `node scripts/hub.mjs add examples/demo-report.md --folder Demo`.
   The exact element is highlighted and stays highlighted after re-renders. Hover a chart, diagram or image to
   comment on the whole block. Reply, edit, resolve, reopen, step through with ↑/↓ (j/k).
 - **Your agent answers in the page.** Each report has an agent session; the header shows whether it is
-  working, waiting for you, idle or stopped. Press **Send to agent**, or type **@claude** in a comment, and the
+  working, waiting for you, idle or stopped. Press **Send comments to agent**, or type **@claude** in a comment, and the
   agent session gets a compact reference and replies right there ("Claude replied" toast). One-time setup:
   `node scripts/inbox-hook.mjs install` prints the Claude Code hook entries to add.
+- **Reports that do not go stale.** `node scripts/hub.mjs mine` lists the reports the current session owns and
+  how long ago each was updated. When a session's newest report is older than 30 minutes, the same inbox hook
+  adds one reminder line with the exact update command (`hub.mjs update <id> <file.md>`): at most once per
+  30 minutes per report, never to a subagent, never blocking, local files only. Set `REPORT_NUDGE_MIN` to
+  change the limit (`off` stops it). The hook's shell gate uses builtins only, so it costs well under a
+  millisecond per tool call; if you installed the hook before this, run `inbox-hook.mjs install` once more.
 - **Decisions you can act on.** Approve the recommendation, pick another option, write your own answer, or
   ignore. `n` jumps to the next decision that still needs you; the header counts them.
 - **Read fast.** Every thread is fully expanded. Filter chips (Open · Unread · Resolved · All) pick what you
@@ -59,11 +67,22 @@ Try the demo: `node scripts/hub.mjs add examples/demo-report.md --folder Demo`.
   only for reports that use them. `node scripts/perf-check.mjs <hub url>` checks every interaction against a
   budget in a real browser; `scripts/__tests__/perf.test.mjs` guards the server side.
 - **Charts and diagrams from plain JSON blocks**, drawn with Vega-Lite and Mermaid, light and dark.
-- **One search box** across every report (`/`).
+- **One search box** across every report (`/` in the hub sidebar).
+- **Search that works from memory** (both searches share one matcher, `scripts/search-core.mjs`). Type the words
+  you remember: any of them matches. Results holding the most words come first ("2/2 words", then "1/2 words"),
+  then the exact phrase, then words close together. Word forms and irregular forms count (send, sending, sent), so
+  does a word you are still typing, and one typo on words of 5+ letters. Every matched word is marked.
+- **Search inside a report.** Search sits in the middle switch of the top bar, next to Decisions and Highlights
+  (also `/` or Ctrl/⌘ + F while reading). A box opens at the top of what you are reading and the content below
+  filters in place as you type: in the report, matching snippets grouped by section, each with Jump; in the
+  Decisions or Highlights list, the rows that match. Clear the box or press Esc to get everything back. ↑ ↓ and
+  Enter work; a small chip row filters by text, tables, comments, decisions, highlights, and by section. It finds
+  close words too: any case or accent, word forms (run, running), typos (paymnet) and many words at once. A jump
+  opens folded blocks and flashes the spot.
 
 ## Keys
 
-`/` search · `j`/`k` or ↑/↓ next/previous thread in the active filter · `n` next decision that needs you ·
+`/` search (inside a report: that report; in the hub sidebar: all reports) · Ctrl/⌘ + F search inside the report · `j`/`k` or ↑/↓ next/previous thread in the active filter · `n` next decision that needs you ·
 `f` focus mode · Ctrl/⌘ + `\` sidebar pin/auto-hide.
 
 ## Comments
@@ -102,7 +121,9 @@ the phone keeps it until you press Sign out there.
 ## Tests
 
 ```bash
-node --test scripts/__tests__/*.test.mjs
+pnpm install
+pnpm test    # unit tests
+pnpm e2e     # browser tests
 ```
 
 ## License

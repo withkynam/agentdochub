@@ -1,0 +1,23 @@
+/* ---- lane column: the WHOLE comments column is resizable from its left edge (report/column.js) ----
+   The width lives in ONE CSS variable, --cmw, read by every desktop grid rule (base, comments, outline).
+   An expanded thread fills that same column, so it can never be wider than its track. */
+#cgrip{position:absolute;left:-15px;top:0;bottom:0;width:11px;z-index:6;cursor:col-resize;touch-action:none;outline:none}
+#cgrip::before{content:'';position:absolute;left:5px;top:0;bottom:0;width:1px;background:var(--facc,var(--acc));opacity:0;transition:opacity var(--duration-fast) var(--ease-out-expo)}
+#cgrip i{position:sticky;top:calc(50vh - 22px);display:block;width:5px;height:44px;margin-left:3px;border-radius:3px;background:var(--mut);opacity:0;transition:opacity var(--duration-fast) var(--ease-out-expo)}
+aside.margin:hover>#cgrip i{opacity:.4}
+#cgrip:hover::before,html.cdrag #cgrip::before,#cgrip:focus-visible::before{opacity:.7}
+aside.margin>#cgrip:hover i,html.cdrag aside.margin>#cgrip i,aside.margin>#cgrip:focus-visible i{opacity:1;background:var(--facc,var(--acc))}
+html.cdrag,html.cdrag *{cursor:col-resize!important;user-select:none!important;-webkit-user-select:none!important}
+/* the grip stays while a thread is expanded (the panel hides the column's other children) */
+html.tx aside.margin>#cgrip{display:block!important}
+/* phone / narrow: the column is a bottom sheet, nothing to resize. Focus mode and print: no column at all */
+@media (max-width:1100px){#cgrip,html.tx aside.margin>#cgrip{display:none!important}}
+html.focus #cgrip,html.focus.tx aside.margin>#cgrip{display:none!important}
+@media print{#cgrip{display:none!important}}
+/* the expanded thread fits the column exactly: no fixed width, long words wrap, never a sideways scrollbar */
+#tpanel{width:auto;min-width:0;max-width:100%}
+#tpanel .tp-body{overflow-x:hidden}
+#tpanel .tp-quote,#tpanel .msg .tx,#tpanel .tp-title,#tpanel .nm{overflow-wrap:anywhere;min-width:0}
+#tpanel .tp-head,#tpanel .tp-foot,#tpanel .tp-card{min-width:0;max-width:100%}
+#tpanel .tp-foot>*{max-width:100%;flex-wrap:wrap}
+/* ---- end lane column ---- */

@@ -94,7 +94,7 @@ export function hubOp(op, dir = hubDir()) {
 
 // Rebuild hub.json: shared log (personal op types in it are ignored: they predate the split), then the
 // personal log on top. Ops that no longer apply (e.g. a tab another teammate deleted) are skipped.
-const PERSONAL_KEYS = ['pinned', 'opened', 'handled'];
+const PERSONAL_KEYS = ['pinned', 'opened', 'handled', 'myAgent', 'myFork'];
 export function replayHub(dir = hubDir()) {
   const p = paths(dir);
   const empty = () => ({ folders: [], reports: [], top: [], order: {} });

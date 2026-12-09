@@ -1,0 +1,33 @@
+/* ---- lane 8: Edit with the agent ---- */
+/* one surface for the selection toolbar, the Edit composer and the edit status card */
+#selbar,.edcard{position:absolute;z-index:60;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);box-shadow:var(--shadow);font-size:13px}
+#selbar{display:none;align-items:center;flex-wrap:wrap;padding:3px;max-width:calc(100vw - 16px)}
+#selbar .sb,.edcard .sb{font:inherit;font-weight:600;font-size:13px;min-height:32px;padding:0 10px;border:none;border-radius:7px;background:none;color:var(--fg);cursor:pointer}
+#selbar .sb:hover,.edcard .sb:hover{background:var(--dir)}#selbar .sb:active,.edcard .sb:active{background:var(--bd)}#selbar .sb:focus-visible,.edcard .sb:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.edcard .sb.pri{color:var(--acc)}.edcard .sb:disabled{opacity:.5;cursor:default}
+#selbar #cbtn{position:static;display:inline-block!important;box-shadow:none}
+#selbar .sbdiv{width:1px;align-self:stretch;margin:6px 2px;background:var(--bd)}
+#selbar #hlbar{position:static;display:flex!important;flex-wrap:wrap;gap:4px;align-items:center;padding:0 4px 0 0;min-height:32px;border:none;background:none;box-shadow:none}
+#selbar #hlbar .hlab{padding:0 6px 0 10px;min-height:32px;border-radius:7px}#selbar #hlbar .hlab:hover{background:var(--dir)}
+#selbar .hdot{width:18px;height:18px}
+#selbar.nohl .edb,#selbar.nohl .sbdiv,#selbar.nohl #hlbar{display:none!important}
+.sbarrow{position:absolute;bottom:-6px;width:10px;height:10px;margin-left:-5px;background:var(--card);border-right:1px solid var(--bd);border-bottom:1px solid var(--bd);transform:rotate(45deg);pointer-events:none}
+#selbar.below .sbarrow,.edcard.below .sbarrow{bottom:auto;top:-6px;transform:rotate(225deg)}
+.edcard{width:380px;max-width:calc(100vw - 16px);padding:6px}
+.edcard .edrow{display:flex;align-items:center;gap:4px}
+.edcard textarea{flex:1;min-width:0;height:34px;max-height:120px;font:inherit;font-size:16px;line-height:1.35;padding:7px 8px;border:none;border-radius:7px;background:var(--bg);color:var(--fg);resize:none}@media (min-width:601px){.edcard textarea{font-size:14px}}.edcard textarea:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.edcard.st .edrow{align-items:flex-start;padding:4px 2px 2px 8px}.edcard .edtx{flex:1;min-width:0;padding:5px 0}.edcard .edtx b{font-weight:600}.edcard .edsub{display:block;color:var(--mut);margin-top:2px;overflow-wrap:anywhere}
+.edcard .edot{flex:none;width:8px;height:8px;margin:11px 6px 0 0;border-radius:50%;background:var(--acc)}.edcard.idle .edot{background:var(--mut)}.edcard.bad .edot{background:var(--badf)}.edcard.ok .edot{background:var(--okf)}.edcard.busy .edot{animation:cwd 1.2s infinite}
+.edcard.ask .edot{display:none}
+@media (max-width:600px){.edcard.ask .edrow{flex-wrap:wrap}.edcard.ask textarea{flex-basis:100%}.edcard.ask .edrow .sb:first-of-type{margin-left:auto}.edcard{width:calc(100vw - 16px)}}
+.ed-busy{position:relative;border-radius:4px;background:linear-gradient(90deg,transparent 0%,color-mix(in oklab,var(--acc) 14%,transparent) 50%,transparent 100%);background-size:200% 100%;animation:edsh 1.4s linear infinite}
+figure.ed-busy,.chart.ed-busy{outline:2px solid color-mix(in oklab,var(--acc) 55%,transparent);outline-offset:3px;animation:edsh 1.4s linear infinite,edpl 1.4s ease-in-out infinite}
+@keyframes edpl{0%,100%{outline-color:color-mix(in oklab,var(--acc) 25%,transparent)}50%{outline-color:color-mix(in oklab,var(--acc) 70%,transparent)}}
+@keyframes edsh{from{background-position:100% 0}to{background-position:-100% 0}}
+.ed-flash{animation:edfl 2.6s ease-out 1}@keyframes edfl{0%,35%{background:color-mix(in oklab,var(--acc) 22%,transparent)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.ed-busy{animation:none;background:color-mix(in oklab,var(--acc) 10%,transparent)}.ed-flash{animation:none;outline:2px solid var(--acc);outline-offset:2px}}
+#edtoast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:10px;background:var(--fg);color:var(--bg);box-shadow:var(--shadow);font-size:13.5px;max-width:calc(100vw - 32px)}#edtoast .btn{min-height:30px}
+#edvers{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:80;width:420px;max-width:calc(100vw - 32px);max-height:70vh;overflow:auto;padding:14px;border-radius:12px;border:1px solid var(--bd);background:var(--card);box-shadow:var(--shadow);font-size:13.5px}
+#edvers h3{margin:0 0 10px;font-size:15px}#edvers .vr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd)}#edvers .vr .tx{flex:1;min-width:0}#edvers .vr .m{color:var(--mut);font-size:12.5px}#edvers .vr .btn{min-height:30px;flex:none}
+@media print{#selbar,.edcard,#edtoast,#edvers{display:none!important}}
+/* ---- end lane 8 ---- */

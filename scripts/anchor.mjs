@@ -46,21 +46,38 @@ export function similarity(a, b, A) {
 }
 // Best word-aligned window of about the quote's length with similarity >= FUZZY_MIN.
 // A window inside the anchor's own heading section wins ties (small bonus). Returns {start, end, fuzzy, score} or null.
+// Speed (same answers as before, a long report took about 190 ms per lost quote):
+//   - the normalised text and its word starts are kept for the last text searched (many quotes, one text);
+//   - a window is scored only when it can still reach FUZZY_MIN. `hits[i]` counts the positions before i whose
+//     two letters occur in the quote at all; a window can share at most that many pairs with the quote, so
+//     2 * that / (both lengths) is an upper limit of its score. Windows under the limit are skipped unscored.
+let _lastText = null, _lastNorm = null;
+function normWords(text) {
+  if (_lastText === text && _lastNorm) return _lastNorm;
+  const T = normMap(text), words = [];
+  for (let i = 0; i < T.s.length; i++) if (i === 0 || T.s[i - 1] === ' ') words.push(i);
+  _lastText = text;
+  return (_lastNorm = { s: T.s, map: T.map, words });
+}
 export function fuzzyFind(text, anchor, sections) {
   const q = normMap(anchor.quote).s.trim();
   if (q.length < 4) return null;
-  const T = normMap(text), s = T.s, Q = bigramCounts(q);
+  const T = normWords(text), s = T.s, words = T.words, Q = bigramCounts(q);
   const sec = (sections || []).find((x) => x.id === anchor.headingId);
-  const qw = q.split(' ').length, words = [];
-  for (let i = 0; i < s.length; i++) if (i === 0 || s[i - 1] === ' ') words.push(i);
+  const qw = q.split(' ').length;
+  const hits = new Int32Array(s.length + 1);
+  for (let i = 0; i < s.length; i++) hits[i + 1] = hits[i] + (i < s.length - 1 && Q.has(s.substr(i, 2)) ? 1 : 0);
   let best = null;
   for (let wi = 0; wi < words.length; wi++) {
     for (const dw of [0, -1, 1, -2, 2]) {
       const n = qw + dw;
       if (n < 1 || wi + n > words.length) continue;
       const st = words[wi], en = wi + n < words.length ? words[wi + n] - 1 : s.length;
+      const wl = en - st;
+      if (Math.abs(wl - q.length) > q.length * 0.35) continue;
+      // the most pairs this window can share with the quote: positions st .. en-2
+      if (wl >= 2 && (2 * (hits[en - 1] - hits[st])) / (q.length - 1 + (wl - 1)) < FUZZY_MIN) continue;
       const w = s.slice(st, en);
-      if (Math.abs(w.length - q.length) > q.length * 0.35) continue;
       const sc = similarity(q, w, Q);
       if (sc < FUZZY_MIN) continue;
       const start = T.map[st], end = T.map[en - 1] + 1;

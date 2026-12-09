@@ -29,7 +29,8 @@ const mtimeIso = (f) => { try { return fs.statSync(f).mtime.toISOString(); } cat
 const bornIso = (f) => { try { const s = fs.statSync(f); return (s.birthtimeMs ? s.birthtime : s.mtime).toISOString(); } catch { return null; } };
 const oneLine = (s, n = 140) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 export const calloutKey = (text) => crypto.createHash('sha1').update(oneLine(text, 10000)).digest('hex').slice(0, 10);
-const ownerOf = (dir, r) => r.owner || readJson(path.join(paths(dir).report(r.id), 'meta.json'), {}).author || null;
+// the report's agent session by its CURRENT name (ownerSessionId -> inbox/sessions.json), else the stored name
+const ownerOf = (dir, r) => (r.ownerSessionId && readJson(path.join(dir, 'inbox', 'sessions.json'), {})[r.ownerSessionId]) || r.owner || readJson(path.join(paths(dir).report(r.id), 'meta.json'), {}).author || null;
 
 // ---------- read markers ----------
 export const readsPath = (dir, id) => path.join(paths(dir).report(id), 'reads.json');
@@ -92,7 +93,7 @@ export function needsYou(dir = hubDir(), { seen = [], scope = 'me', types = null
     const threads = loadComments(path.join(d, 'comments.json')).threads;
     const reads = loadReads(path.join(d, 'reads.json'));
     for (const t of threads) {
-      if (t.status === 'deleted') continue;
+      if (t.status === 'deleted' || (t.kind === 'update' && !t.messages.some((m) => !m.deleted && m.author !== 'claude'))) continue; // an update note counts as "needs you" only once someone replied in it
       const live = t.messages.filter((m) => !m.deleted);
       if (!live.length) continue;
       const inThread = live.some(mine);
@@ -117,7 +118,7 @@ export function needsYou(dir = hubDir(), { seen = [], scope = 'me', types = null
       if (last.author === 'claude') {
         if (claudeCount(t) <= (reads.threads[t.id] || 0)) continue;
         if (scope !== 'all' && !mine(live[0]) && !inThread) continue;
-        items.push({ kind: 'reply', ...base, text: oneLine(last.text), at: last.at, who: { name: 'Claude', login: 'claude' }, target: { type: 'thread', id: t.id } });
+        items.push({ kind: 'reply', ...base, text: oneLine(last.text), at: last.at, who: { name: 'Claude', login: 'claude', ...(last.agent && last.agent.app ? { app: last.agent.app } : {}) /* authors: which agent app, for the row's colour */ }, target: { type: 'thread', id: t.id } });
       } else if (!mine(last) && !mentioned.has(last.id) && !reads.seen[last.id] && (inThread || scope === 'all') && live.length > 1) {
         items.push({ kind: 'reply', ...base, text: oneLine(last.text), at: last.at, who: whoOf(last.by), target: { type: 'thread', id: t.id, message: last.id } });
       }

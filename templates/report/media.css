@@ -1,0 +1,88 @@
+/* ---- media: report body media, comment attachments, compose strip, lightbox (templates/report/media.js) ---- */
+main.doc figure.media{margin:18px 0;position:relative}main.doc figure.media img,main.doc figure.media video{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--bd);background:var(--card)}
+main.doc figure.media figcaption{margin-top:6px;font-size:13px;color:var(--mut);text-align:center}
+main.doc video.media-inline{max-width:100%;vertical-align:middle;border-radius:8px}
+main.doc img.mzoomable{cursor:zoom-in}
+.mhost .mexpand{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:9px;border:0;background:color-mix(in oklab,black 55%,transparent);color:#fff;font-size:17px;cursor:pointer;opacity:.85}
+.mhost .mexpand:hover,.mhost .mexpand:focus-visible{opacity:1}
+.mmiss{margin:8px 0;padding:10px 12px;border-radius:9px;border:1px dashed var(--bd);color:var(--mut);font-size:13px;background:var(--card)}
+/* ---- image layouts: the size follows the position (markup: scripts/attachments.mjs mediaHtml + imagesBlock) ---- */
+main.doc img.mzoomable:focus-visible,main.doc a.mlink:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main.doc a.mlink{cursor:zoom-in}
+/* the comment layer wraps each image in span.blk-host: keep it a block where the image is a block */
+main.doc figure.media .blk-host,main.doc .imgs .blk-host{display:block!important}
+/* alone on its line: full width; a tall or small image keeps its shape, centred (class set by media.js) */
+main.doc figure.media.mfit img{width:auto;max-width:100%;max-height:min(80vh,720px);margin:0 auto}
+/* in a sentence, a list item or a table cell: a small preview */
+main.doc img.mprev,main.doc :is(td,th,li) img{display:inline-block;width:auto;height:auto;max-width:min(160px,100%);max-height:96px;object-fit:contain;margin:2px 4px;border-radius:6px;vertical-align:middle}
+main.doc :is(td,th,li) figure.media{display:inline-block;margin:4px 0;vertical-align:middle}
+main.doc :is(td,th,li) figure.media figcaption{font-size:12px;margin-top:2px}
+/* pair: 2 images side by side, label above each, arrow between; stacks on a phone */
+main.doc .imgs{margin:18px 0}
+main.doc .imgs figure.mfig{margin:0;min-width:0;position:relative}
+main.doc .imgs .mimg{display:block;margin:0;border-radius:10px;border:1px solid var(--bd);background:var(--card)}
+main.doc .imgs img.mimg{cursor:zoom-in}
+main.doc .imgs-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 36px;align-items:start}
+main.doc .imgs-pair figcaption{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+main.doc .imgs-pair .mimg{width:auto;height:auto;max-width:100%;max-height:min(70vh,640px)}
+main.doc .imgs-pair>figure:first-child::after{content:"→";position:absolute;right:-27px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:18px;line-height:1}
+/* gallery: a wrapping row of thumbnails, label under each */
+main.doc .imgs-gallery{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+main.doc .imgs-gallery figure.mfig{display:table}
+main.doc .imgs-gallery figcaption{display:table-caption;caption-side:bottom;margin-top:4px;font-size:12px;line-height:1.35;color:var(--mut)}
+main.doc .imgs-gallery .mimg{width:auto;height:120px;max-width:220px;object-fit:cover}
+/* collapsed: an "N images" strip, closed until opened */
+main.doc details.imgs-collapsed{padding:0 12px}
+main.doc details.imgs-collapsed>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0}
+main.doc details.imgs-collapsed>summary::before{content:none}
+main.doc details.imgs-collapsed>summary::after{content:"▸";color:var(--mut);transition:transform .15s}
+main.doc details.imgs-collapsed[open]>summary::after{transform:rotate(90deg)}
+main.doc details.imgs-collapsed>summary span{font-weight:400;color:var(--mut)}
+main.doc details.imgs-collapsed .imgs{margin:2px 0 0}
+/* small images: the hover "Comment" button is compact, and off on touch screens (it would cover the picture) */
+main.doc .imgs-gallery .blk-c,main.doc :is(td,th,li) .blk-host>.blk-c,main.doc .blk-host:has(>img.mprev)>.blk-c{top:4px;right:4px;min-height:22px;padding:0 6px;font-size:11px}
+@media (hover:none){main.doc .imgs-gallery .blk-c,main.doc :is(td,th,li) .blk-host>.blk-c,main.doc .blk-host:has(>img.mprev)>.blk-c{display:none}}
+@media (max-width:600px){main.doc .imgs-pair{grid-template-columns:minmax(0,1fr);gap:30px}
+  main.doc .imgs-pair>figure:first-child::after{content:"↓";right:auto;left:50%;top:auto;bottom:-25px;transform:translateX(-50%)}
+  main.doc .imgs-gallery{gap:8px}main.doc .imgs-gallery .mimg{height:96px;max-width:150px}}
+@media (prefers-reduced-motion:reduce){main.doc details.imgs-collapsed>summary::after{transition:none}}
+/* compose strip */
+.has-mclip{position:relative}
+.mclip{position:absolute;right:6px;top:6px;width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--mut);cursor:pointer;font-size:15px;line-height:28px;padding:0}
+.mclip.inl{position:static;flex:none;align-self:center}
+.mclip:hover,.mclip:focus-visible{background:var(--dir,rgba(0,0,0,.06));color:var(--fg)}
+.has-mclip.has-mclip>textarea{padding-right:36px}
+.mdrop{outline:2px dashed var(--acc);outline-offset:2px;border-radius:10px}
+.mstrip{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.mitem{position:relative;display:flex;align-items:center;gap:8px;width:100%;max-width:280px;min-height:44px;padding:4px 30px 4px 4px;border:1px solid var(--bd);border-radius:9px;background:var(--card);font-size:12px;overflow:hidden}
+.mitem .mth{position:relative;flex:none;width:36px;height:36px;border-radius:6px;overflow:hidden;background:var(--bg);display:flex;align-items:center;justify-content:center}
+.mitem .mth img,.mitem .mth video{width:100%;height:100%;object-fit:cover}
+.mico{font-size:9px;font-weight:700;color:var(--mut);letter-spacing:.02em}
+.mmeta{min-width:0;display:flex;flex-direction:column}.mmeta b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.msub{color:var(--mut)}.mitem[data-state="err"]{border-color:var(--sbad,#c33)}.mitem[data-state="err"] .msub{color:var(--sbad,#c33);white-space:normal}
+.mbar{position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--acc);transform-origin:left;transform:scaleX(0);transition:transform .15s}.mitem[data-state="ok"] .mbar{opacity:0}
+.mitem .mrm{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--mut);font-size:17px;cursor:pointer}
+.mitem .mrm:hover,.mitem .mrm:focus-visible{background:var(--dir,rgba(0,0,0,.06));color:var(--fg)}
+.mretry{margin-top:2px;align-self:flex-start;border:1px solid var(--bd);border-radius:6px;background:var(--card);font-size:12px;padding:1px 8px;cursor:pointer;color:var(--fg)}
+/* saved comment thumbnails */
+.mthumbs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.mthumb{position:relative;width:88px;height:66px;padding:0;border:1px solid var(--bd);border-radius:8px;overflow:hidden;background:var(--bg);cursor:zoom-in}
+.mthumb img,.mthumb video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.mthumb.miss{cursor:default}.mthumb.miss::after{content:'missing';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mut);background:var(--card)}
+.mplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:color-mix(in oklab,black 60%,transparent);color:#fff;font-size:11px;font-style:normal;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.mfile{display:flex;align-items:center;gap:8px;max-width:240px;min-height:44px;padding:4px 10px 4px 6px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);text-decoration:none;font-size:12px}
+.mfile .mico{width:30px;height:30px;border-radius:6px;background:var(--bg);display:flex;align-items:center;justify-content:center}
+.mfn{min-width:0;display:flex;flex-direction:column}.mfn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mfn span{color:var(--mut)}
+/* lightbox */
+html.mlb-open{overflow:hidden}
+#mlb{position:fixed;inset:0;z-index:200;background:rgba(10,10,12,.92);display:flex;align-items:center;justify-content:center;outline:none}
+#mlb .mstage{position:absolute;inset:44px 56px 48px;display:flex;align-items:center;justify-content:center;overflow:auto;touch-action:pinch-zoom pan-x pan-y}
+#mlb .mstage img,#mlb .mstage video{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+#mlb .mstage img.zoom{max-width:none;max-height:none;cursor:zoom-out}#mlb .mstage img{cursor:zoom-in}
+#mlb .mmiss{color:#ddd;background:transparent;border-color:#666}
+#mlb .mclose,#mlb .mprev,#mlb .mnext{position:absolute;border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:10px;cursor:pointer;width:44px;height:44px;font-size:24px;line-height:44px;padding:0}
+#mlb .mclose{top:8px;right:8px}#mlb .mprev{left:8px;top:50%;transform:translateY(-50%)}#mlb .mnext{right:8px;top:50%;transform:translateY(-50%)}
+#mlb button:hover,#mlb button:focus-visible{background:rgba(255,255,255,.24)}
+#mlb .mcap{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:#ddd;font-size:13px;padding:0 60px;pointer-events:none}/* the caption never covers ‹ › (they sit beside it on a phone) */
+@media (max-width:600px){#mlb .mstage{inset:52px 0 44px}#mlb .mprev,#mlb .mnext{top:auto;bottom:4px;transform:none}}
+@media print{.mclip,.mstrip,.mexpand,#mlb{display:none!important}}

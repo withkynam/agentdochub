@@ -16,7 +16,9 @@ import { fileURLToPath } from 'node:url';
 import { paths, loadHub } from './hub-store.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const DESIGN = ['../templates/report.html', 'report-lib.mjs', 'blocks-extra.mjs', 'blocks-more.mjs', 'viz.mjs', 'anchor.mjs'].map((f) => path.join(here, f));
+// the report template is report.html plus its parts in templates/report/ (see report-lib expandTemplate)
+const PARTS = (() => { try { return fs.readdirSync(path.join(here, '..', 'templates', 'report')).map((f) => '../templates/report/' + f); } catch { return []; } })();
+const DESIGN = ['../templates/report.html', ...PARTS, 'report-lib.mjs', 'blocks-extra.mjs', 'blocks-more.mjs', 'viz.mjs', 'anchor.mjs'].map((f) => path.join(here, f));
 const HUB_UI = path.join(here, '..', 'templates', 'hub.html');
 const mt = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
 

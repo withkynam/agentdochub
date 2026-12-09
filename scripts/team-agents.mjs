@@ -17,7 +17,7 @@ import path from 'node:path';
 import { paths, loadHub } from './hub-store.mjs';
 import { machineId } from './oplog.mjs';
 import { load as loadComments } from './comments-store.mjs';
-import { pushInbox, compactRef, slug as slugOf } from './agent-link.mjs';
+import { pushInbox, compactRef, slug as slugOf, currentNames, nameNow } from './agent-link.mjs';
 import { whoAmI, handleOf } from './people.mjs';
 
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -101,7 +101,7 @@ export const samePerson = (by, person) => !!by && !!person && ((by.email && pers
 // The agent a message addresses: {name, person, machine} or null.
 export function targetOf(dir, report, msg) {
   const mine = machine(dir).id;
-  if (msg.target && msg.target.name) return { name: msg.target.name, person: personOf(dir), machine: mine, explicit: true };
+  if (msg.target && msg.target.name) return { name: nameNow(currentNames(dir), msg.target), person: personOf(dir), machine: mine, explicit: true }; // by session id: follows a /rename
   for (const t of tagsIn(msg.text)) {
     if (t.kind === 'agent') {
       const p = readPresence(dir).find((x) => lc(x.person && x.person.login) === t.person && (x.agents || []).some((a) => a.slug === t.slug));

@@ -1,0 +1,68 @@
+/* ---- reading aids ---- */
+#readbar{position:fixed;left:0;right:0;top:0;height:3px;background:var(--facc);transform-origin:0 50%;transform:scaleX(0);z-index:60;pointer-events:none;opacity:.85}
+html:not(.in-hub) #readbar{top:52px}
+nav.outline a .ometa{display:block;margin-top:1px;font-size:11px;font-weight:400;color:var(--mut);opacity:.8;font-variant-numeric:tabular-nums;white-space:nowrap}nav.outline a .occ{cursor:pointer;border-radius:6px;padding:0 3px}nav.outline a .occ:hover{background:var(--dir);color:var(--fg);opacity:1}
+.btn.need{border-color:var(--swatch);color:var(--midf);background:var(--mid)}.btn.need b{font-variant-numeric:tabular-nums}
+figure.decision.flash{box-shadow:0 0 0 3px var(--facc),var(--shadow)!important;transition:box-shadow .3s}
+html.focus nav.outline,html.focus aside.margin{display:none!important}
+html.focus .layout{grid-template-columns:minmax(0,760px)!important;justify-content:center}
+@media print{#readbar,.blk-c,.blk-badges,.dacts,#needBtn,.copy{display:none!important}html:not(.pc) mark.cm{background:none!important}#printComments{page-break-before:always}
+ #printComments .pcm{margin:0 0 12px;break-inside:avoid}#printComments .pq{font-weight:600;font-size:13px}#printComments .pmsg{font-size:13px;margin-left:14px}
+ main.doc{max-width:none}figure.chart,.decision,.kpi{break-inside:avoid}}
+#threads .th.unread{border-left-width:4px!important;border-left-style:solid!important;font-weight:inherit}#threads .th.unread .thh::after{content:'';flex:none;width:8px;height:8px;margin-top:5px;border-radius:50%}/* authors: the bar and dot colours are in report/authors.css */
+#threads .th.unread .msg:last-of-type .tx{font-weight:600}
+.nu{font:inherit;font-size:11.5px;font-weight:600;min-height:24px;padding:0 9px;border-radius:12px;border:none;background:var(--facc);color:#fff;cursor:pointer}.nu b{font-variant-numeric:tabular-nums}
+#composer .hint{font-size:11.5px;color:var(--mut);margin-top:6px}
+.mhead .nu,.mhead button.nu{color:#fff!important}
+.mhead{flex-wrap:wrap;height:auto!important;min-height:36px;row-gap:2px;padding-top:4px!important;padding-bottom:4px!important}
+.top .btn{white-space:nowrap}@media (max-width:600px){.btn.need{padding:0 8px}}
+/* topbar: the filter chips use the segmented-bar radius token (--seg-r, set in highlights.css) */
+.chips{display:inline-flex;gap:2px;padding:2px;border-radius:var(--seg-r);background:var(--dir)}
+.chip{font:inherit;font-size:11.5px;font-weight:600;min-height:24px;padding:0 9px;border:none;border-radius:var(--seg-r-in);background:none;color:var(--mut);cursor:pointer;white-space:nowrap}
+.chip b{font-weight:600;margin-left:2px;opacity:.75;font-variant-numeric:tabular-nums}.chip:hover{color:var(--fg)}
+.chip.on{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}.chip.on b{opacity:1;color:var(--facc)}
+.chip[data-f="unread"]:not(.on) b:not(:empty){color:var(--facc);opacity:1}
+/* ---- outline in the hub: pinned column when the tab sidebar auto-hides; hover reveal when the sidebar is pinned ---- */
+html.in-hub.ol-pin .layout{grid-template-columns:220px minmax(0,760px) var(--cmw,300px)!important;gap:28px!important}
+html.in-hub.ol-pin nav.outline{display:block!important;position:sticky!important;top:8px!important;border:none!important;box-shadow:none!important;background:none!important}
+html.in-hub.ol-hover .layout{grid-template-columns:minmax(0,760px) var(--cmw,300px)!important}
+html.in-hub.ol-hover nav.outline{display:block!important;position:fixed!important;left:0;top:0!important;bottom:0;width:280px;max-height:100vh!important;overflow-y:auto!important;overscroll-behavior:contain;z-index:40;background:var(--bg)!important;border:none!important;border-right:1px solid var(--bd)!important;border-radius:0!important;box-shadow:var(--shadow);padding:14px 8px!important;transform:translateX(-102%);transition:transform .18s ease}
+html.in-hub.ol-hover nav.outline.show{transform:none}
+#olEdge{display:none}html.in-hub.ol-hover #olEdge{display:block;position:fixed;left:0;top:0;bottom:0;width:12px;z-index:39}
+html.in-hub.ol-hover #olEdge::after{content:'';position:absolute;left:3px;top:50%;width:4px;height:40px;margin-top:-20px;border-radius:2px;background:var(--bd);opacity:.8}
+@media (max-width:1100px){html.in-hub.ol-pin .layout{grid-template-columns:200px minmax(0,1fr)!important}}
+@media (max-width:900px){html.in-hub.ol-pin .layout,html.in-hub.ol-hover .layout{display:block!important}html.in-hub.ol-pin nav.outline{display:none!important}}
+html.in-hub.focus nav.outline,html.in-hub.focus #olEdge{display:none!important}
+/* focus mode: one centred column at the normal reading width, whatever the outline/sidebar mode */
+html.focus .layout,html.in-hub.focus .layout,html.in-hub.focus.ol-pin .layout,html.in-hub.focus.ol-hover .layout{display:block!important;max-width:760px!important;margin:0 auto!important;padding:0 24px!important;grid-template-columns:none!important}
+html.focus main.doc{width:100%;max-width:760px;margin:0 auto}
+#threads .th.flash{box-shadow:0 0 0 2px var(--facc),0 4px 16px rgba(0,0,0,.12)!important}
+.viz-out text,.viz-out .nodeLabel,.viz-out span,.viz-out p{-webkit-user-select:text;user-select:text}
+.dopt b,.dopt .dnote{-webkit-user-select:text;user-select:text}
+.viz-out .cm-hit rect,.viz-out .cm-hit polygon,.viz-out .cm-hit path.basic,.viz-out .cm-hit .label-container{stroke:var(--facc)!important;stroke-width:2.5px!important}
+.viz-out .cm-hit{cursor:pointer}.viz-out text.cm-hit,.viz-out .cm-hit text{fill:var(--facc)!important;font-weight:700}
+#cfab{display:none}
+@media (max-width:1100px){html.in-hub #cfab{display:inline-flex;position:fixed;right:14px;bottom:16px;z-index:44;align-items:center;gap:4px;font:inherit;font-size:14px;font-weight:600;min-height:42px;padding:0 14px;border-radius:21px;border:1px solid var(--bd);background:var(--card);color:var(--fg);box-shadow:var(--shadow);cursor:pointer}html.in-hub aside.margin.open~#cfab{display:none}}
+html.in-hub.ol-pin nav.outline.tall,html:not(.ol-hover) nav.outline.tall{position:static!important}
+/* 2. print: never the outline, the edge strip or the floating buttons, whatever the layout mode */
+@media print{html nav.outline,html.in-hub.ol-pin nav.outline,html.in-hub.ol-hover nav.outline,#olEdge,#cfab,#readbar,.keyhelp{display:none!important}html.in-hub .layout,html .layout{display:block!important}}
+/* 5. phone: the Outline button opens the hover outline as a panel */
+html.in-hub.ol-hover nav.outline.open{transform:none}
+html.in-hub.ol-hover nav.outline{opacity:0;box-shadow:0 0 0 rgba(0,0,0,0)!important;transition:transform .18s cubic-bezier(.4,0,1,1),opacity .18s ease-in,box-shadow .18s ease-in!important;will-change:transform,opacity}
+html.in-hub.ol-hover nav.outline.show,html.in-hub.ol-hover nav.outline.open{opacity:1;box-shadow:0 10px 40px rgba(0,0,0,.18),0 2px 8px rgba(0,0,0,.08)!important;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease-out!important}
+@media (prefers-reduced-motion:reduce){html.in-hub.ol-hover nav.outline,html.in-hub.ol-hover nav.outline.show{transition:none!important}}
+/* owner session pill: top of the comments column (filled by the hub) */
+.ownerbar{display:none;align-items:center;gap:6px;font-size:12px;color:var(--mut);padding:6px 4px 2px;white-space:nowrap;overflow:hidden}
+html.in-hub .ownerbar.has{display:flex}.ownerbar .sdot{width:8px;height:8px;border-radius:50%;background:var(--bd);flex:none}.ownerbar b{color:var(--fg);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.ownerbar.s-working .sdot{background:#2f9e75;box-shadow:0 0 0 3px rgba(47,158,117,.18)}.ownerbar.s-waiting .sdot{background:#d9a640}.ownerbar.s-idle .sdot{background:var(--acc)}.ownerbar.s-stopped .sdot{background:var(--mut)}.ownerbar.s-error .sdot{background:#c0392b}
+/* sticky columns (desktop): outline column + comments header stay put while the report scrolls */
+@media (min-width:1101px){
+ html:not(.ol-hover) nav.outline{position:sticky!important;top:68px!important;align-self:start;max-height:calc(100vh - 84px)!important;overflow-y:auto!important;overscroll-behavior:contain}
+ html.in-hub:not(.ol-hover) nav.outline{top:8px!important;max-height:calc(100vh - 16px)!important}
+ nav.outline{scrollbar-width:thin;scrollbar-color:transparent transparent}nav.outline:hover{scrollbar-color:var(--bd) transparent}
+ nav.outline::-webkit-scrollbar{width:6px}nav.outline::-webkit-scrollbar-thumb{background:transparent;border-radius:3px}nav.outline:hover::-webkit-scrollbar-thumb{background:var(--bd)}
+ .mhead{position:sticky!important;z-index:7!important}
+ .mhead .ownerbar{flex-basis:100%;display:none;padding:2px 0 4px}html.in-hub .mhead .ownerbar.has{display:flex}
+}
+@media (max-width:1100px){.mhead .ownerbar{flex-basis:100%}}
+html.in-hub .top{display:none}@media (min-width:1381px){html.in-hub nav.outline{top:8px!important}}

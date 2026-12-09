@@ -173,12 +173,51 @@ export function createClient({ repo, branch = 'main', token = '', fetch: f = glo
   return { st, head, load, append, poll, whoami, interval, hub, reportHtml, asset, mentions };
 }
 
+// Private shell: the report runs in a sandboxed iframe (opaque origin: no localStorage, no token). Its data calls
+// go to the shell by postMessage; the shell holds the token and answers ONLY these ops, ONLY for that report id.
+const PROXY_OPS = ['load', 'whoami', 'append', 'poll', 'asset', 'signout'];
+export function proxyClient(parent, win = globalThis) {
+  let n = 0, interval = 20000;
+  const wait = new Map(), st = { docs: {} };
+  win.addEventListener('message', (e) => {
+    const m = e.data;
+    if (e.source !== parent || !m || m.__hubProxy !== 1 || !wait.has(m.rid)) return;
+    const { ok, no } = wait.get(m.rid); wait.delete(m.rid);
+    if (m.docs) st.docs[m.id] = m.docs;
+    if (m.interval) interval = m.interval;
+    if (m.error) no(Object.assign(new Error(m.error), { status: m.status })); else ok(m.value);
+  });
+  const call = (op, args) => new Promise((ok, no) => { const rid = ++n; wait.set(rid, { ok, no }); parent.postMessage({ __hubProxy: 1, rid, op, args }, '*'); });
+  return { st, proxied: true, load: (id) => call('load', [id]), whoami: () => call('whoami', []), append: (id, k, op) => call('append', [id, k, op]),
+    poll: (id) => call('poll', [id]), asset: (id, rel) => call('asset', [id, rel]), signOut: () => call('signout', []), interval: () => interval };
+}
+// The shell side: answer the frame's calls with the real (token-holding) client. Returns a stop function.
+// onSignOut: the frame's Sign out button (the shell forgets the token; the frame never had it).
+export function serveProxy(win, frame, client, id, { onSignOut = () => {} } = {}) {
+  const on = async (e) => {
+    const m = e.data;
+    if (!frame.contentWindow || e.source !== frame.contentWindow || !m || m.__hubProxy !== 1 || !PROXY_OPS.includes(m.op)) return;
+    const args = Array.isArray(m.args) ? m.args : [];
+    const reply = (o) => e.source.postMessage({ __hubProxy: 1, rid: m.rid, id, interval: client.interval(), ...o }, '*');
+    if (m.op === 'signout') { reply({ value: true }); return onSignOut(); }
+    if (m.op !== 'whoami' && args[0] !== id) return reply({ error: 'This page can only reach its own report.' });
+    try {
+      const value = m.op === 'load' ? await client.load(id) : m.op === 'whoami' ? await client.whoami() : m.op === 'poll' ? await client.poll(id)
+        : m.op === 'append' ? await client.append(id, args[1], args[2]) : await client.asset(id, args[1]);
+      reply({ value, docs: client.st.docs[id] || null });
+    } catch (err) { reply({ error: String(err && err.message || err), status: err && err.status }); }
+  };
+  win.addEventListener('message', on);
+  return () => win.removeEventListener('message', on);
+}
+
 // Browser glue: patch fetch('comments'|'highlights'|'checklist'|'decisions') of a built report page.
-export function installPage({ id, repo, branch, win = globalThis, data, fetch }) {
+// client = a proxyClient (private shell frame): signed in through the shell, never sees a token.
+export function installPage({ id, repo, branch, win = globalThis, data, fetch, client: given }) {
   const F = fetch ? { fetch } : {};
   const ls = { get: (k) => { try { return win.localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { if (v) win.localStorage.setItem(k, v); else win.localStorage.removeItem(k); } catch {} } };
-  let token = ls.get('hub.gh.token');
-  let client = createClient({ repo, branch, token, ...F });
+  let token = given ? 'shell' : ls.get('hub.gh.token');
+  let client = given || createClient({ repo, branch, token, ...F });
   let docs = data || null, live = false;
   const bar = win.document.getElementById('hub-gh-bar');
   const say = (t, err) => { if (bar) { bar.querySelector('.msg').textContent = t; bar.classList.toggle('err', !!err); } };
@@ -189,6 +228,14 @@ export function installPage({ id, repo, branch, win = globalThis, data, fetch })
   }
   async function handle(kind, opts = {}) {
     const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
+    // "me" for the report page: the signed-in GitHub login (its web comments carry by.gh = login). Signed out: an
+    // identity that matches nobody, so every comment shows its author instead of "You".
+    if (kind === 'me') {
+      let login = null;
+      try { login = token ? await client.whoami() : null; } catch {}
+      return json(login ? { login, name: login, email: `${login}@users.noreply.github.com`, gh: login } : { login: null, name: '', email: '(signed out)' });
+    }
+    if ((!opts.method || opts.method === 'GET') && kind === 'comments' && docs && docs.comments) return json(withWhoWeb(docs.comments));
     if (!opts.method || opts.method === 'GET') return json((docs && docs[kind]) || (kind === 'comments' ? { threads: [] } : kind === 'highlights' ? { highlights: [] } : { lists: {}, decisions: {} }));
     // double click / double submit: the same op again within 3 s reuses the first request (one op file, not two)
     const key = `${kind}:${opts.body}`;
@@ -198,6 +245,16 @@ export function installPage({ id, repo, branch, win = globalThis, data, fetch })
     return res.then((r) => r.clone());
   }
   let lastPost = null;
+  // who-did-what on the web: the author's name, and the GitHub avatar when the comment came from a GitHub login
+  // (web ops, noreply emails); a copy, the doc itself is unchanged
+  function withWhoWeb(doc) {
+    const ghOf = (by) => by.gh || ((String(by.email || '').match(/^(?:\d+\+)?([a-z0-9-]+)@users\.noreply\.github\.com$/i) || [])[1]) || null;
+    return { ...doc, threads: (doc.threads || []).map((t) => ({ ...t, messages: (t.messages || []).map((m) => {
+      if (m.who || !m.by) return m;
+      const gh = ghOf(m.by);
+      return { ...m, who: { login: gh, name: m.by.name || gh, avatar: gh ? `https://avatars.githubusercontent.com/${encodeURIComponent(gh)}?s=64` : null } };
+    }) })) };
+  }
   async function post(kind, opts) {
     const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
     try {
@@ -211,7 +268,18 @@ export function installPage({ id, repo, branch, win = globalThis, data, fetch })
     if (token && !win.document.hidden) { try { const d = await client.poll(id); if (d) docs = d; } catch (e) { say(explain(e, repo).text, true); } }
     win.setTimeout(tick, client.interval());
   }
-  if (bar) {
+  if (bar && given) {
+    // private shell frame: signed in through the shell. Sign out asks inline, then the shell forgets the token and
+    // goes back to its sign-in screen (the frame never holds the token, so there is no Undo here)
+    const btn = bar.querySelector('.signin');
+    btn.textContent = 'Sign out';
+    btn.addEventListener('click', async () => {
+      const UI = win.InlineUI;
+      if (UI && !(await UI.confirm(bar, { text: 'Sign out? This browser forgets your GitHub token.', ok: 'Sign out', danger: true }))) return;
+      client.signOut();
+    });
+  }
+  if (bar && !given) {
     // no browser dialogs: inline token field / inline sign-out confirm on the bar, Undo toast after sign out
     const UI = win.InlineUI;
     const signIn = async (t) => {
@@ -234,7 +302,8 @@ export function installPage({ id, repo, branch, win = globalThis, data, fetch })
     if (token) bar.querySelector('.signin').textContent = 'Sign out';
   }
   win.document.addEventListener('visibilitychange', () => { if (!win.document.hidden && token) client.poll(id).then((d) => { if (d) docs = d; }).catch(() => {}); });
-  if (token) refresh(); else signedOut();
+  // signed in: say so while the live version loads (the page's own "Read-only." would be wrong for a second or two)
+  if (token) { say('Loading the live version…'); refresh(); } else signedOut();
   win.setTimeout(tick, 20000);
   return { handle, refresh, get docs() { return docs; }, get live() { return live; } };
 }

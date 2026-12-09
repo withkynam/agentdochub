@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { findAnchor, fuzzyFind, similarity } from '../anchor.mjs';
+import { findAnchor, fuzzyFind, similarity, normMap, FUZZY_MIN } from '../anchor.mjs';
 import { reanchorFile, modelForMarkdown } from '../reanchor.mjs';
 import { applyToFile, load, replayLog, logPathFor } from '../comments-store.mjs';
 import { addReport } from '../hub.mjs';
@@ -80,7 +81,8 @@ test('hub.mjs update prints the summary; comments.mjs reanchor points a detached
   const src2 = path.join(dir, 'r2.md');
   fs.writeFileSync(src2, MD.replace('The fix ships on Friday after review.', 'Shipping waits for the security review.'));
   const env = { ...process['env'], REPORT_HUB_DIR: dir };
-  const out = execFileSync('node', [path.join(here, '..', 'hub.mjs'), 'update', id, src2], { encoding: 'utf8', env });
+  // (anchors pre-flight: a text that detaches an open comment needs --allow-detach; see anchors.test.mjs)
+  const out = execFileSync('node', [path.join(here, '..', 'hub.mjs'), 'update', id, src2, '--allow-detach', 'the release plan changed'], { encoding: 'utf8', env });
   assert.match(out, /comments: re-anchored 0, detached 1/);
   assert.match(out, new RegExp(`detached #${t.heavy} "The fix ships on Friday after review"`));
   assert.match(out, /comments\.mjs reanchor .*comments\.json <id> "<new quote>"/);
@@ -93,8 +95,8 @@ test('hub.mjs update prints the summary; comments.mjs reanchor points a detached
   assert.match(execFileSync('node', [cli, 'list', cf], { encoding: 'utf8' }), new RegExp(`\\[${t.heavy}\\] open`));
 });
 
-test('page: detached group at the top, Re-attach + Resolve, stepper includes detached, renamed headings do not hide threads', () => {
-  const tpl = fs.readFileSync(path.join(here, '..', '..', 'templates', 'report.html'), 'utf8');
+test('page: detached group at the top, Re-attach + Resolve, stepper includes detached, renamed headings do not hide threads', async () => {
+  const tpl = (await import('../report-lib.mjs')).reportTemplate();
   assert.match(tpl, /' comments lost their place'/);
   assert.match(tpl, /el\('button','btn','Re-attach'\),rv=el\('button','btn','Resolve'\)/);
   assert.match(tpl, /function ordered\(\)\{var seen=\{\},out=\$\$\('\.th\.detached',threadsEl\)/);
@@ -113,6 +115,53 @@ test('server text model never glues words across rows: adjacent checklist items,
   const r = reanchorFile(cf, md);
   assert.equal(r.reanchored.length, 1);
   assert.match(r.reanchored[0].now, /^Hub updates itself/);
+});
+
+// The fast fuzzyFind skips windows that cannot reach the minimum score. It must give exactly the answers of the
+// plain version (every window scored), on many texts and quotes: reworded, moved, missing, tiny, at the edges.
+test('speed: the fast fuzzy search gives exactly the same answers as scoring every window', () => {
+  const plain = (text, anchor, sections) => {
+    const q = normMap(anchor.quote).s.trim();
+    if (q.length < 4) return null;
+    const T = normMap(text), s = T.s, sec = (sections || []).find((x) => x.id === anchor.headingId);
+    const qw = q.split(' ').length, words = [];
+    for (let i = 0; i < s.length; i++) if (i === 0 || s[i - 1] === ' ') words.push(i);
+    let best = null;
+    for (let wi = 0; wi < words.length; wi++) for (const dw of [0, -1, 1, -2, 2]) {
+      const n = qw + dw;
+      if (n < 1 || wi + n > words.length) continue;
+      const st = words[wi], en = wi + n < words.length ? words[wi + n] - 1 : s.length, w = s.slice(st, en);
+      if (Math.abs(w.length - q.length) > q.length * 0.35) continue;
+      const sc = similarity(q, w);
+      if (sc < FUZZY_MIN) continue;
+      const start = T.map[st], end = T.map[en - 1] + 1, score = sc + (sec && start >= sec.start && start < sec.end ? 0.05 : 0);
+      if (!best || score > best.score) best = { start, end, fuzzy: true, score };
+    }
+    return best;
+  };
+  let seed = 7; const rnd = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+  const W = ['the', 'canary', 'checkout', 'Payment', 'is', 'slow', 'on', 'older', 'phones', 'today', 'and', 'errors', 'are', 'flat', 'a', 'we', 'ship', 'it', 'now', 'tests', 'pass', '“quoted”', 'roll-out', 'to', 'everyone', 'next', 'week', 'x'];
+  let n = 0, found = 0;
+  for (let round = 0; round < 12; round++) {
+    const words = Array.from({ length: 150 + rnd(250) }, () => W[rnd(W.length)]);
+    const text = words.join(round % 3 ? ' ' : '  \n') + (round % 2 ? '' : ' ');
+    const secs = [{ id: 'a', start: 0, end: Math.floor(text.length / 2) }, { id: 'b', start: Math.floor(text.length / 2), end: Infinity }];
+    for (let k = 0; k < 25; k++) {
+      const at = rnd(words.length - 12), len = 1 + rnd(11), pick = words.slice(at, at + len);
+      const kind = k % 5;
+      if (kind === 1 && pick.length > 2) pick[1 + rnd(pick.length - 2)] = 'changed';        // one word reworded
+      if (kind === 2) pick.push('extra');                                                    // one word added
+      if (kind === 3) pick.reverse();                                                        // heavy change: mostly not found
+      const quote = kind === 4 ? ['zz', 'qq', 'vv', 'jj'].slice(0, 1 + rnd(4)).join(' ') : pick.join(' ').toUpperCase().toLowerCase();
+      const a = A(quote, ['a', 'b', ''][rnd(3)]);
+      const want = plain(text, a, secs), got = fuzzyFind(text, a, secs);
+      assert.deepEqual(got, want, `round ${round} quote "${quote}"`);
+      n++; if (got) found++;
+    }
+  }
+  assert.ok(n === 300 && found > 60 && found < n, `${found} of ${n} found (both found and not-found cases are covered)`);
+  // edges: quote at the very start and the very end, a one-word text, an empty text
+  for (const [text, quote] of [['alpha beta gamma delta', 'alpha betta'], ['alpha beta gamma delta', 'gama delta'], ['alphabet', 'alphabet'], ['', 'alpha beta'], ['a b', 'alpha beta']]) assert.deepEqual(fuzzyFind(text, A(quote)), plain(text, A(quote)), `${text} / ${quote}`);
 });
 
 test('server text model keeps table cells and <details> text', () => {

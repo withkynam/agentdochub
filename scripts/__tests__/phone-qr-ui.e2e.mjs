@@ -37,7 +37,7 @@ async function run(label, viewport, scheme) {
   init(A, bare); setPages(A, true, 'private', { remote: shell });
   const port = await new Promise((ok) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const q = s.address().port; s.close(() => ok(q)); }); });
   const log = [];
-  const srv = spawn('node', [path.join(S, 'serve-report.mjs'), '--hub', '--port', String(port)], { env: { ...process.env, REPORT_HUB_DIR: A }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const srv = spawn('node', [path.join(S, 'serve-report.mjs'), '--hub', '--port', String(port)], { env: { ...process.env, REPORT_HUB_DIR: A, REPORT_DELIVER_ALLOW: '' /* this scratch hub delivers to no agent session */ }, stdio: ['ignore', 'pipe', 'pipe'] });
   srv.stdout.on('data', (d) => log.push(String(d))); srv.stderr.on('data', (d) => log.push(String(d)));
   const BASE = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100 && !log.join('').includes(`report hub: ${BASE}`); i++) await sleep(100);
@@ -46,9 +46,16 @@ async function run(label, viewport, scheme) {
     const page = await browser.newPage({ viewport, colorScheme: scheme });
     const errs = []; page.on('pageerror', (e) => errs.push(e.message));
     await page.goto(BASE);
-    await page.waitForSelector('#phoneBtn:not([hidden])', { timeout: 8000 }).catch(() => {});
-    check(`${label}: "Phone" button shown for a team store with Pages`, await page.isVisible('#phoneBtn'));
-    await page.click('#phoneBtn');
+    await page.waitForSelector('#phoneBtn:not([hidden])', { state: 'attached', timeout: 8000 }).catch(() => {});
+    // under 600px the hub bar folds "Phone" into the ⋯ menu ("Sign in on phone"); wider, it is its own button
+    const narrow = viewport.width <= 600;
+    if (narrow) {
+      check(`${label}: narrow: Phone is folded into ⋯, and ⋯ is on screen`, !(await page.isVisible('#phoneBtn')) && (await page.isVisible('#barMore')));
+      await page.click('#barMore'); await page.click('.menu >> text=Sign in on phone');
+    } else {
+      check(`${label}: "Phone" button shown for a team store with Pages`, await page.isVisible('#phoneBtn'));
+      await page.click('#phoneBtn');
+    }
     await page.waitForSelector('#phoneBody input', { timeout: 8000 }).catch(() => {});
     const txt = await page.textContent('#phoneBody');
     check(`${label}: first time asks for a fine-grained token for the repo`, /fine-grained token for the reports repo only \(acme\/reports\)/.test(txt), txt.slice(0, 120));
@@ -77,7 +84,8 @@ async function run(label, viewport, scheme) {
     if (!shown) { await page.screenshot({ path: path.join(SHOTS, `qr-${label}-fail.png`) }); await browser.close(); return; }
     const body = await page.textContent('#phoneBody');
     check(`${label}: the token never appears as text`, !body.includes('github_pat_') && !(await page.content()).includes(TOKEN));
-    check(`${label}: countdown + one-use note`, /Expires in [12]:\d\d/.test(body) && /works once, for 2 minutes/.test(body), body.slice(0, 160));
+    // honest wording: the code is a bearer link for 2 minutes (only the phone's own browser refuses a reused one)
+    check(`${label}: countdown + plain warning`, /Expires in [12]:\d\d/.test(body) && /Anyone who scans this within 2 minutes gets access\. Don't share it\./.test(body) && !/works once/.test(body), body.slice(0, 200));
     const qr = await page.$eval('#phoneBody .qr svg', (s) => s.getBoundingClientRect().width);
     check(`${label}: QR big enough to scan`, qr >= 200, String(qr));
     const fit = await page.$eval('#phoneDlg .pd', (d) => d.getBoundingClientRect().right <= innerWidth && d.getBoundingClientRect().left >= 0);

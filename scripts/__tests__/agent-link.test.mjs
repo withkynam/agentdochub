@@ -23,7 +23,7 @@ test('owner status maps claude agents states honestly', () => {
   assert.equal(statusOf(list, 'child b').status, 'waiting for you');
   assert.equal(statusOf(list, 'c').status, 'idle');
   assert.equal(statusOf(list, 'gone').status, 'stopped');
-  assert.equal(statusOf(null, 'x').status, 'unknown');
+  assert.equal(statusOf(null, 'x').status, 'checking…'); // no list yet: neutral, never "unknown"
   assert.equal(statusOf(list, null).status, 'no owner');
 });
 
@@ -69,7 +69,7 @@ test('inbox hook delivers once: PostToolUse context, Stop block, silent for othe
   assert.match(st.reason, /second/);
 });
 
-test('server: Send to agent and @claude tags queue compact references for the owner', async () => {
+test('server: Send comments to agent and @claude tags queue compact references for the owner', async () => {
   const dir = store();
   const id = addReport(dir, md(dir, 'r.md', '# Plan\n\nAlpha beta gamma.\n'), { author: 'owner-s' });
   // owner not running -> the tag is queued for the inbox hook, and the thread shows the "not running" marker

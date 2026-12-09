@@ -8,23 +8,52 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { parseLog, replayText } from './oplog-core.mjs';
+import { config } from './config.mjs';
 export { parseLog, replayText };
 
-const ids = new Map();
+const ids = new Map(), gitVals = new Map();
 // Author of local changes: git config user.name/user.email of the store (falls back to $USER).
 export function identity(dir) {
   const key = path.resolve(dir || '.');
-  if (ids.has(key)) return ids.get(key);
+  // Which store is this (dir may be a report folder inside it)? Walk up: a .git first = a team store (a repo: its own
+  // config). The configured store folder or a hub.json / hub.log.jsonl first = a LOCAL store, which is no repo: git
+  // must never walk further up into a parent folder's repo (someone else's identity). There the name + GitHub login
+  // come from the gh identity (people cache, written by people.mjs) and the email from the GLOBAL git config (older
+  // comments stay mine), else the noreply address.
+  const store = storeOf(key);
+  const peopleFile = store.git ? null : path.join(store.root, '.hub-people.json');
+  const mt = peopleFile ? (() => { try { return fs.statSync(peopleFile).mtimeMs; } catch { return 0; } })() : 0;
+  const hit = ids.get(key);
+  if (hit && hit.mt === mt) return hit.by;
   let cwd = key;
   while (cwd && !fs.existsSync(cwd)) cwd = path.dirname(cwd);
-  const get = (k) => { try { return execFileSync('git', ['config', k], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
-  const name = process.env.REPORT_GIT_NAME || get('user.name') || process.env.USER || 'you';
-  const email = process.env.REPORT_GIT_EMAIL || get('user.email') || '';
-  const by = { name, email };
-  ids.set(key, by);
+  // git is asked once per STORE, not once per report folder: every folder of one store has the same git user, and
+  // two `git config` processes on the first comment of each report made that save slow (about 190 ms measured)
+  const get = (k) => {
+    const gk = `${store.git ? store.root : '~global'}\n${k}\n${process.env.GIT_CONFIG_GLOBAL || ''}`;
+    if (!gitVals.has(gk)) { let v = ''; try { v = execFileSync('git', store.git ? ['config', k] : ['config', '--global', k], { cwd: store.git ? cwd : os.homedir(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch {} gitVals.set(gk, v); }
+    return gitVals.get(gk);
+  };
+  let gh = null;
+  if (peopleFile && mt) { try { const c = JSON.parse(fs.readFileSync(peopleFile, 'utf8')); if (c.me && c.me.login) gh = c.me; } catch {} }
+  const name = process.env.REPORT_GIT_NAME || (gh && gh.name) || get('user.name') || process.env.USER || 'you';
+  const email = process.env.REPORT_GIT_EMAIL || get('user.email') || (gh ? `${gh.login}@users.noreply.github.com` : '');
+  const by = { name, email, ...(gh ? { gh: gh.login } : {}) };
+  ids.set(key, { by, mt }); // re-read when the people cache changes (gh identity arrives)
   return by;
 }
-export const resetIdentityCache = () => ids.clear();
+export const resetIdentityCache = () => { ids.clear(); gitVals.clear(); };
+// { root, git }: the nearest folder (dir or above) that is a repo (.git) or a store (configured store folder,
+// hub.json, hub.log.jsonl). Neither found: the folder itself, no git.
+function storeOf(key) {
+  let conf = '';
+  try { conf = path.resolve(config.storeDir); } catch {}
+  for (let d = key; ; d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, '.git'))) return { root: d, git: true };
+    if (d === conf || fs.existsSync(path.join(d, 'hub.json')) || fs.existsSync(path.join(d, 'hub.log.jsonl'))) return { root: d, git: false };
+    if (path.dirname(d) === d) return { root: key, git: false };
+  }
+}
 // Stable id of this computer: git config hub.machine (store) > $REPORT_MACHINE_ID > ~/.config/report-hub/machine.json
 export function machineId(dir) {
   let id = '';

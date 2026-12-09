@@ -4,6 +4,7 @@
 // presence files and reports owned by different people). 1440 light and 390 dark.
 import fs from 'node:fs';
 import os from 'node:os';
+import './tmp-clean.mjs'; // removes this run's temp dirs on exit
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -28,7 +29,11 @@ const results = [];
 const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' - ' + extra : ''}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const AV = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#7b5cd6"/></svg>');
+// a recognisable photo stand-in (face on a coloured disc), a broken avatar URL and an empty (0 x 0) image
+const AV = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#7b5cd6"/><circle cx="20" cy="16" r="7" fill="#f3d2b5"/><rect x="9" y="26" width="22" height="14" rx="7" fill="#f3d2b5"/></svg>');
+const BROKEN = 'data:image/png;base64,AAAA';
+const EMPTY = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"/>');
+const avatarFor = (i) => (i === 1 ? AV : i === 2 ? BROKEN : i === 3 ? EMPTY : null);
 
 // n people: Alice (me) + n-1 others. Reports: 2 per person among the first 3; "Q4" folder holds only Alice's.
 function store(n) {
@@ -56,7 +61,7 @@ function store(n) {
       const at = new Date(now - (i % 3 === 0 ? 0 : i % 3 === 1 ? 20 * 60e3 : 5 * 3600e3)).toISOString(); // online / idle / offline
       fs.writeFileSync(path.join(dir, 'presence', `m-${p.login}.json`), JSON.stringify({ machine: `m-${p.login}`, host: 'h', person: p, at, agents: [{ name: `${p.login}-agent`, slug: `${p.login}-agent`, status: 'idle', live: true, lastSeen: at }] }));
     });
-    fs.writeFileSync(path.join(dir, '.git', 'hub-people.json'), JSON.stringify({ at: new Date().toISOString(), meLogin: 'alice', people: people.map((p, i) => ({ ...p, avatar: i === 1 ? AV : null })) }));
+    fs.writeFileSync(path.join(dir, '.git', 'hub-people.json'), JSON.stringify({ at: new Date().toISOString(), meLogin: 'alice', people: people.map((p, i) => ({ ...p, avatar: avatarFor(i) })) }));
   }
   return { dir, ids, people };
 }
@@ -83,8 +88,17 @@ async function run(label, viewport, scheme, n) {
     check(`${L}: no horizontal scroll`, noSide);
     const minTap = await page.$$eval('#peopleGrid .pav', (b) => Math.min(...b.map((x) => Math.min(x.getBoundingClientRect().width, x.getBoundingClientRect().height))));
     check(`${L}: avatar size ${phone ? '>= 40' : '~28'} px`, phone ? minTap >= 40 : minTap >= 27 && minTap <= 30, `${minTap}`);
+    // every avatar shows a face or initials: a broken or empty image falls back to the initials underneath
+    if (n >= 4) {
+      await sleep(300);
+      const look = await page.$$eval('#peopleGrid .pav', (bs) => bs.map((b) => { const im = b.querySelector('img'); return { login: b.dataset.login, img: !!(im && im.naturalWidth), initials: (b.querySelector('.in') || {}).textContent || '' }; }));
+      const byLogin = Object.fromEntries(look.map((x) => [x.login, x]));
+      check(`${L}: photo avatar shows the photo`, byLogin.p1 && byLogin.p1.img, JSON.stringify(byLogin.p1));
+      check(`${L}: broken and empty avatars show initials`, ['p2', 'p3'].every((k) => byLogin[k] && !byLogin[k].img && /^[A-Z0-9]{1,2}$/.test(byLogin[k].initials)), JSON.stringify([byLogin.p2, byLogin.p3]));
+      check(`${L}: no blank avatar`, look.every((x) => x.img || /\S/.test(x.initials)));
+    }
     const tip = await page.$eval('#peopleGrid .pav[data-login="alice"]', (b) => b.title);
-    check(`${L}: tooltip has the name`, /Alice Ng \(you\)/.test(tip), tip);
+    check(`${L}: tooltip has the name`, /Alice Ng \(@alice\) \(you\)/.test(tip), tip);
     const tabsShown = () => page.$$eval('#list .row.tab', (t) => t.map((x) => x.dataset.id).sort());
     await page.waitForFunction((k) => document.querySelectorAll('#list .row.tab').length === k, Object.values(st.ids).flat().length, { timeout: 8000 }).catch(() => {});
     const all = (await tabsShown()).length;

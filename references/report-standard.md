@@ -23,6 +23,8 @@ Outside `<details>`:
 | TL;DR | 5 bullets |
 | Section opening | 1-line takeaway, then a tile, chart, diagram or short table |
 | First use of a technical name | explain it in 6 words or fewer |
+| Image alone on its line (full width) | wide screenshots only: the lint warns on a tall (over 1.25× its width) or narrow (under 480 px) one |
+| Images in a row outside a gallery | 3 (lint warns at 4: use ` ```images gallery ` or ` ```images collapsed `) |
 
 `render-report.mjs` prints `lint <file>:<line>: ...` for each break. Fix them all before you share the page.
 Long detail is allowed only inside `<details>`.
@@ -93,7 +95,11 @@ bullet, slope, dumbbell, scatter, multiples, combo, scorecard): see `report-bloc
 | `compare` | `{title?, before?, after?, rows:[{label, before, after, better:"up"\|"down", unit?}]}` | before/after with coloured change arrows |
 | `checklist` | `{id?, title?, items:[text \| {id?, text, done?}]}` | clickable in the hub; ticks saved op-based to `checklist.json` + `checklist.log.jsonl` |
 | `graph` | `{title?, nodes:[{id, label?, status?}], edges:[[from,to] \| {from,to,label?}]}` | auto laid out left to right (dependencies, ownership) |
-| image | `![alt](shot.png)` | `hub.mjs add` copies local images into `reports/<id>/assets/` |
+| image | `![alt](shot.png)` | `hub.mjs add` copies local images into `reports/<id>/assets/`. Alone on its line: full width. In a table cell, list item or sentence: small preview (96 px). A link `[text](shot.png)` opens the viewer |
+| `images pair` | 2 Markdown images inside the fence | side by side, label above each (before → after, reference → built); stacks on a phone |
+| `images gallery` | Markdown images inside the fence | a wrapping row of thumbnails; use for 3+ shots and for phone screenshots |
+| `images collapsed` | Markdown images inside; a title after the word | an "N images ▸" strip, closed until opened; for proof most readers skip |
+| video / GIF | `![caption](clip.mp4)` | copied like images; inline player (controls, no autoplay, poster), caption under it, full-screen viewer |
 | `decision` | `{id?, question, options:[text \| {id?, label, note?}], recommended, why}` | user clicks a choice; saved to `decisions.json` (+ log); `decisions.mjs list <id>` |
 | `glossary` | `{"term":"meaning (1-6 words)"}` | later uses get a dotted underline + tooltip |
 | callouts | `> [!needs-you] text` (also `warning`, `done`, `tip`) | coloured boxes |
@@ -146,6 +152,10 @@ One place for all reports, shared by every agent session and checkout (outside g
 1. Write `report.md`. Run `hub.mjs add report.md --folder "<Area>"`. The tab appears in the open hub within 2 s.
 2. A follow-up: `hub.mjs add next.md --after <id>`. It sits right after the source, in its folder.
 3. Edit and re-render: `hub.mjs update <id> [new.md]`. Comments stay.
+   Keep it current: `hub.mjs mine` lists the reports your session owns with their age. Update yours after each
+   milestone, when a blocker appears or clears, before you go idle, and at least every 30 minutes while you
+   work. Start the TL;DR with `Updated HH:MM <time zone>. <state>`. The inbox hook reminds you once when it is
+   older than 30 minutes (`REPORT_NUDGE_MIN`).
 4. Hand a report to another agent: "Copy reference" (or `hub.mjs ref <id>`), paste it into the message.
 5. Sidebar (like Arc): tinted panel, folder icons, a coloured letter or emoji per tab (`hub.mjs add --icon 📊`,
    `hub.mjs icon <id> 📊`), pink dot = new tab you have not opened, the tray icon archives. folders fold; drag tabs to reorder or into a folder; right-click or ⋯ for copy
@@ -157,9 +167,9 @@ One place for all reports, shared by every agent session and checkout (outside g
 8. Auto-start at login: `node scripts/hub-autostart.mjs install [--repo <checkout>]` (`status`, `uninstall`); macOS only; log in `~/Library/Logs/`.
 9. Each report keeps its own comments. "read my comments" = `hub.mjs list`, then `comments.mjs list` per report.
 
-**@claude and Send to agent** go straight into the owner session through its local socket when it runs, and
+**@claude and Send comments to agent** go straight into the owner session through its local socket when it runs, and
 are always logged in the inbox as the fallback (queued for the hook when the owner is stopped). The thread shows
-"Claude is replying…" or the "not running / queued" notice; details in SKILL.md "Owner session, Send to agent and @claude".
+"Claude is replying…" or the "not running / queued" notice; details in SKILL.md "Owner session, Send comments to agent and @claude".
 `window.__focusThread(id)` scrolls to a thread's anchor (centred), opens its card, sets the counter and flashes it.
 
 ## 3c. Highlights
@@ -175,10 +185,23 @@ Readers mark text or an element detail in one of 5 colours: yellow, green, blue,
 
 - A highlight is only a coloured mark. A comment on highlighted text is a normal comment thread (the popover's
   Comment opens the usual composer on the same anchor); the Highlights view shows only those threads.
+- **Top bar: "Decisions n" and "Highlights n"** sit in the middle of the top bar (the hub bar, or the report's own bar
+  when it is opened alone). Either opens a list view in place of the report: rows in report order, a stepper
+  (↑/↓ too), filter chips (colours, or All / Needs you / Answered), a click or Enter jumps to the item. The same
+  button again, Esc or "Back to report" returns to the place you left. "Decisions n" counts the decisions that
+  still need you. You can comment from inside a list: select words in a row, press Comment. The comments column
+  shows comments only; in a list view it shows the comments on that list's items.
+- **"Send comments to agent" is a split button: [Send comments to agent | ⧉ | ➤].** The button opens the review
+  panel: the open comments with a tick each (all on), a box "Extra instructions for the agent" (a draft kept per
+  report in the browser), the target agent session, and Send (Cmd/Ctrl+Enter; Esc closes). ⧉ copies the comment
+  reference. ➤ ("Send all now") sends every open comment at once, with no panel. The server route is
+  `POST /r/<id>/send` with an optional body `{threads:[ids], instructions:"…"}`; `sendPayload()` in
+  `scripts/agent-link.mjs` builds the message. The instructions arrive before the comments, between `<<<` and
+  `>>>`, under the line "Extra instructions from your user (they wrote this themselves in the hub; follow it):".
 - Legacy: the old `note` op still replays. A stored `note` text that is not yet a thread becomes one, once, the next
   time the page reads comments or highlights (logged as `migrate-note`).
 - Remove is soft: `highlights.mjs restore <file> <id>` brings it back.
-- The copied reference (`hub.mjs ref`, "Send to agent") lists up to 10 highlights after the comments.
+- The copied reference (`hub.mjs ref`, "Send comments to agent") lists up to 10 highlights after the comments.
 
 ## 4. Comments page keys
 
@@ -186,12 +209,52 @@ Readers mark text or an element detail in one of 5 colours: yellow, green, blue,
 - Header **↑ / ↓** and `2 / 5`: step through comments in page order. Keys `j` / `k` or Alt+↓ / Alt+↑.
   Resolved ones count only when "Show resolved" is on.
 - ✓ resolves a thread, ↺ reopens it. Edit and Delete are under ⋯ on each message.
+- **Resize the comments column:** drag its left edge (a handle shows on hover). 300 px to 55% of the window; the
+  report keeps at least 360 px. Remembered per browser; double-click the edge (or Enter on it) resets; ← / → on the
+  focused edge move it 16 px. An expanded thread fills the same column and keeps its own remembered width.
+  Code: `templates/report/column.js` + `column.css` (one CSS variable, `--cmw`, read by every desktop grid rule).
+
+## 4b. Author colours, and adding an agent
+
+One registry decides every "who wrote it" colour on the report page and in the hub: `templates/report/authors.js`.
+
+| Kind | Colour | Used for |
+|---|---|---|
+| `you` | purple (the accent) | your comment threads |
+| `teammate` | green, pink or blue, fixed per person | a teammate's threads |
+| `claude` | orange `#D97757`, spark mark | Claude's replies, update notes and threads |
+| `codex` | teal, "Cx" mark | replies written by Codex |
+| `decision` | yellow | decision cards, Decisions rows, Inbox decisions |
+
+**Adding an agent = ONE entry** in `KINDS`. Nothing else changes: no CSS, no other JS.
+
+```js
+gemini:{label:'Gemini',agent:true,color:'#4285F4',mark:{text:'G'}},
+```
+
+- `color`: a literal `#RRGGBB` (the mark is drawn in it). `bg` (the soft tint) defaults to the colour at 22 %.
+- `mark`: 1-2 letters (`{text:'G'}`) or SVG shapes on a 24 x 24 box (`{svg:'<path d="…"/>'}`).
+- `dark: {color, bg}`: only when dark mode needs another shade.
+- The agent signs its replies with its name: `REPORT_AGENT_APP=gemini node scripts/comments.mjs reply <file> <id> "…"`.
+  That is stored as `agent.app` on the message. A name the registry does not know is drawn as Claude.
+
+**How the page uses it.** `__authors.stamp(el, thing)` sets `data-kind` (who started the thread, or who wrote the
+message) and `data-ak` (the last agent that wrote in it). CSS reads `--k` (colour), `--kbg` (tint), `--kmark` (mark)
+and `--ak…` for the agent; all the rules are in `templates/report/authors.css`. A card's side bar and quote bar are
+the thread's colour; the unread dot is the colour of the agent that replied.
+
+**For other code** (`window.Authors`, same object as `__authors`): `kindOf(thing)`, `meta(kindOrThing)` ->
+`{kind, label, agent, color, bg, mark, avatar()}`, `kinds()`, `label(thing)`, `stamp(el, thing)`.
+
+**Rules (checked by `scripts/__tests__/authors.test.mjs`):** no author colour literal outside the registry; no page
+code names a kind; never add a per-author class or override. Need a new coloured spot? Stamp it and read `--k`.
 
 ## 5. Requirements checklist (from the user; keep all of these)
 
 **Workflow**
 - [ ] Write the report once, as Markdown with small JSON blocks. Add it with `hub.mjs add` (it renders). Never hand-write HTML.
 - [ ] Lint clean (no `lint` lines from the render).
+- [ ] Look at the page after every add or update (open it, or take a screenshot and open that). Check each image's size and layout: wide shots alone, pairs for before → after, galleries for many, small previews in tables.
 - [ ] One hub for all reports (`serve-report.mjs --hub`); give the user `http://127.0.0.1:4790/#<id>`.
 - [ ] Hub: folders, drag to reorder, pin, archive, soft delete, Copy reference, auto-hide sidebar, live new tabs.
 - [ ] "read my comments" / "check the report" means: `comments.mjs list`, reply in the page, fix, re-render, resolve.
@@ -213,7 +276,7 @@ Readers mark text or an element detail in one of 5 colours: yellow, green, blue,
 **Comments**
 - [ ] Google-Docs style: select text, Comment, highlight on the text, cards beside it (phone: bottom sheet).
 - [ ] Reply, edit, delete (soft), resolve/reopen, "Resolved" toggle, open count in the header.
-- [ ] ↑/↓ buttons with position (`2 / 5`), keys j/k and Alt+↑/↓.
+- [ ] ↑/↓ buttons with position (`2 / 5`), keys j/k and Alt+↑/↓. Never greyed at the ends: they wrap around (last → first, first → last), in every stepper (comments, Highlights, Decisions, hub Inbox).
 - [ ] Commenting never moves the page.
 - [ ] Never lose a comment: one action per request, append-only log, soft delete, purge only by CLI.
 - [ ] Anchors survive re-rendering (quote + context + heading id).

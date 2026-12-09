@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { diff, createLive, snapshot } from '../live.mjs';
 import { addReport, renderInto } from '../hub.mjs';
+import { reportTemplate } from '../report-lib.mjs';
 process.env.REPORT_TZ = 'UTC';
 
 test('live diff: hub, report, comments, design events', () => {
@@ -33,7 +35,7 @@ test('live: an edited report.md is re-rendered and pushed as a report event', as
 
 test('hub page listens for server events and keeps the reader state on reload', () => {
   const hub = fs.readFileSync(new URL('../../templates/hub.html', import.meta.url), 'utf8');
-  const rep = fs.readFileSync(new URL('../../templates/report.html', import.meta.url), 'utf8');
+  const rep = reportTemplate();
   assert.match(hub, /new EventSource\('events'\)/);
   assert.match(hub, /New tab: /);
   assert.match(hub, /setInterval\(poll,2000\)/);

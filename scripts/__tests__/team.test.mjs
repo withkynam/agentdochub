@@ -1,6 +1,7 @@
 // Team sync: two clones (A, B) of a local bare repo. No network, no GitHub.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './tmp-clean.mjs'; // removes this file's temp dirs on exit
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -120,6 +121,20 @@ test('team: decisions, checklist and highlights merge the same way', async () =>
   assert.ok(noted.threadId && loadComments(cf(B, id)).threads.some((t) => t.id === noted.threadId), 'note thread synced and linked');
 });
 
+test('team: a teammate\'s own agent-session pick (my-agent) stays on their clone; the report default is shared', async () => {
+  const { A, B, id } = await pair();
+  hubOp({ op: 'owner', id, owner: 'alice-agent' }, A);
+  hubOp({ op: 'my-agent', id, name: 'bob-side-session' }, B);
+  await sync(B); await sync(A); await sync(B);
+  assert.doesNotMatch(git(A, 'log', '-p', '--all'), /"op":"my-agent"/, 'a pick is never committed');
+  const ra = loadHub(A).reports.find((r) => r.id === id), rb = loadHub(B).reports.find((r) => r.id === id);
+  assert.equal(ra.owner, 'alice-agent'); assert.equal(rb.owner, 'alice-agent', 'the default is shared');
+  assert.ok(!ra.myAgent, 'Bob\'s pick does not reach Alice');
+  assert.equal(rb.myAgent.name, 'bob-side-session');
+  await rebuild(B);
+  assert.equal(loadHub(B).reports.find((r) => r.id === id).myAgent.name, 'bob-side-session', 'kept through a rebuild');
+});
+
 test('team: hub ops sync; personal state (pins, opened, handled, reads, inbox) never committed', async () => {
   const { A, B, id } = await pair();
   hubOp({ op: 'rename', id, title: 'Plan v2' }, A);
@@ -166,6 +181,7 @@ test('team: offline sync fails quietly (status error, no throw), keeps local com
 
 test('team: report.md edited on both clones -> last writer wins, older kept in history, notice listed', async () => {
   const { A, B, id } = await pair();
+  try { // fixed commit dates are process-wide: always cleared, even when an assert fails
   const md = (d) => path.join(paths(d).report(id), 'report.md');
   // A edits first (older commit), B edits later and syncs first; A syncs after -> B (newer) wins
   fs.writeFileSync(md(A), '# Plan\n\nA version.\n');
@@ -199,6 +215,8 @@ test('team: report.md edited on both clones -> last writer wins, older kept in h
   const s2 = await sync(B);
   assert.equal(fs.readFileSync(md(B), 'utf8'), '# Plan\n\nA2.\n');
   assert.equal(s2.replaced[0].kept, 'theirs');
+  assert.match(fs.readFileSync(path.join(paths(B).report(id), 'report.html'), 'utf8'), /A2\./, 'B re-renders the winning report.md');
+  } finally { delete process.env.GIT_COMMITTER_DATE; delete process.env.GIT_AUTHOR_DATE; }
 });
 
 test('team: init on an old store seeds a base so a rebuild keeps everything', async () => {
@@ -236,4 +254,109 @@ test('team: two syncs at once (double click, focus + timer) share one run; nothi
   assert.deepEqual(s1, s2, 'the second call got the same run');
   assert.equal(Number(git(A, 'rev-list', '--count', 'HEAD')) - before, 1, 'one commit');
   assert.equal(loadComments(cf(A, id)).threads.length, 1);
+});
+
+// A sync killed part-way (laptop closed, hub restarted) leaves one of these behind. The next sync must recover
+// with nothing lost: (1) committed but never pushed, (2) a rebase stopped half-way, (3) a stale .git/index.lock.
+test('team: a sync killed mid-push / mid-rebase / with a stale index.lock -> the next sync recovers, nothing lost', async () => {
+  const texts = (d, id) => loadComments(cf(d, id)).threads.map((t) => t.messages[0].text).sort();
+  // (1) killed after the commit, before the push
+  {
+    const { A, B, id } = await pair();
+    comment(cf(A, id), { op: 'add', anchor, text: 'committed, not pushed', author: 'you' });
+    git(A, 'add', '-A'); git(A, 'commit', '-q', '-m', 'hub: sync (killed before push)');
+    const s = await sync(A);
+    assert.equal(s.error, null);
+    assert.equal(git(A, 'rev-parse', 'HEAD'), git(A, 'rev-parse', 'origin/main'), 'pushed on the next sync');
+    await sync(B);
+    assert.deepEqual(texts(B, id), ['committed, not pushed']);
+  }
+  // (2) killed while rebasing onto a teammate's work (stopped on a conflict, rebase-merge left in .git)
+  {
+    const { A, B, id } = await pair();
+    const md = (d) => path.join(paths(d).report(id), 'report.md');
+    comment(cf(B, id), { op: 'add', anchor, text: 'from B', author: 'you' });
+    fs.writeFileSync(md(B), '# Plan\n\nB edit.\n');
+    await sync(B);
+    comment(cf(A, id), { op: 'add', anchor, text: 'from A', author: 'you' });
+    fs.writeFileSync(md(A), '# Plan\n\nA edit.\n');
+    git(A, 'add', '-A'); git(A, 'commit', '-q', '-m', 'hub: sync A');
+    const mine = git(A, 'rev-parse', 'HEAD');
+    git(A, 'fetch', '-q', 'origin');
+    try { git(A, 'rebase', '-q', 'origin/main'); } catch {} // stops on report.md (edited on both sides)
+    assert.ok(fs.existsSync(path.join(A, '.git', 'rebase-merge')) || fs.existsSync(path.join(A, '.git', 'rebase-apply')), 'left mid-rebase');
+    const s = await sync(A);
+    assert.equal(s.error, null, s.errorDetail || '');
+    assert.ok(!fs.existsSync(path.join(A, '.git', 'rebase-merge')) && !fs.existsSync(path.join(A, '.git', 'rebase-apply')), 'rebase finished');
+    await sync(B);
+    assert.deepEqual(texts(A, id), ['from A', 'from B']);
+    assert.deepEqual(texts(B, id), ['from A', 'from B']);
+    assert.ok(!fs.readFileSync(cf(A, id, 'comments.log.jsonl'), 'utf8').includes('<<<<<<<'));
+    assert.equal(fs.readFileSync(md(A), 'utf8'), fs.readFileSync(md(B), 'utf8'), 'both clones agree on report.md');
+    assert.doesNotMatch(fs.readFileSync(md(A), 'utf8'), /<<<<<<<|>>>>>>>/);
+    // the losing edit is still in git (history or refs/hub-replaced), never lost
+    const kept = git(A, 'log', '--all', '-p', '--', `reports/${id}/report.md`) + git(A, 'for-each-ref', '--format=%(objectname)', 'refs/hub-replaced');
+    assert.ok(/A edit\./.test(kept) || kept.includes(mine), 'A edit kept in git');
+    assert.match(kept, /B edit\./);
+  }
+  // (3) killed while git held the index lock: a stale .git/index.lock (older than a minute) is cleared
+  {
+    const { A, B, id } = await pair();
+    comment(cf(A, id), { op: 'add', anchor, text: 'after a crash', author: 'you' });
+    const lock = path.join(A, '.git', 'index.lock');
+    fs.writeFileSync(lock, '');
+    const old = new Date(Date.now() - 5 * 60000); fs.utimesSync(lock, old, old);
+    const s = await sync(A);
+    assert.equal(s.error, null, s.errorDetail || '');
+    assert.ok(!fs.existsSync(lock));
+    await sync(B);
+    assert.deepEqual(texts(B, id), ['after a crash']);
+  }
+});
+
+test('team: a fresh index.lock (another git running right now) is left alone; sync reports it in plain words', async () => {
+  const { A, id } = await pair();
+  comment(cf(A, id), { op: 'add', anchor, text: 'x', author: 'you' });
+  const lock = path.join(A, '.git', 'index.lock');
+  fs.writeFileSync(lock, '');
+  try {
+    const s = await sync(A);
+    assert.ok(s.error, 'not synced while another git holds the lock');
+    assert.doesNotMatch(s.error, /fatal|index\.lock/);
+    assert.ok(fs.existsSync(lock), 'a live lock is never removed');
+  } finally { fs.rmSync(lock, { force: true }); }
+  assert.equal((await sync(A)).error, null, 'syncs once the other git is done');
+});
+
+test('team: auto-sync timer: syncs at start, after a change (debounced) and every 30 s (fake timers)', async (t) => {
+  const { A, B, id } = await pair();
+  const { startAutoSync } = await import('../team.mjs');
+  const prev = process.env.REPORT_TEAM_SYNC; delete process.env.REPORT_TEAM_SYNC;
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
+  const runs = [];
+  let wake = null;
+  const next = () => new Promise((r) => { wake = r; });
+  const auto = startAutoSync(A, { every: 30000, debounce: 5000, poll: 2000, onSync: (s) => { runs.push(s); if (wake) { const w = wake; wake = null; w(); } } });
+  try {
+    assert.equal(auto.enabled, true);
+    await next(); // the start-up sync (real git, real promises)
+    assert.equal(runs.length, 1);
+    // a change: the poll sees it dirty, waits the 5 s debounce, then syncs
+    comment(cf(A, id), { op: 'add', anchor, text: 'timer', author: 'you' });
+    const changed = next();
+    for (let i = 0; i < 4 && runs.length < 2; i++) { t.mock.timers.tick(2000); await new Promise((r) => setImmediate(r)); await new Promise((r) => setTimeout(r, 150)); }
+    await changed;
+    assert.equal(runs.length, 2, 'one sync for the change');
+    assert.equal(git(A, 'rev-parse', 'HEAD'), git(A, 'rev-parse', 'origin/main'), 'the change was pushed');
+    // nothing dirty: the 30 s interval still syncs (to pull teammates' work)
+    const idle = next();
+    for (let i = 0; i < 16 && runs.length < 3; i++) { t.mock.timers.tick(2000); await new Promise((r) => setTimeout(r, 120)); }
+    await idle;
+    assert.equal(runs.length, 3, 'one periodic sync after 30 s');
+  } finally {
+    auto.stop(); t.mock.timers.reset();
+    if (prev === undefined) delete process.env.REPORT_TEAM_SYNC; else process.env.REPORT_TEAM_SYNC = prev;
+  }
+  await sync(B);
+  assert.deepEqual(loadComments(cf(B, id)).threads.map((x) => x.messages[0].text), ['timer']);
 });

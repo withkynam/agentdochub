@@ -9,6 +9,8 @@ import { renderDecision, renderGlossary, glossaryEntries, applyGlossary, applyCa
 export { renderSince };
 import { vizTag, chartToVegaLite, flowToMermaid, timelineToMermaid, inlineLibs } from './viz.mjs';
 import { vizRenderers, VIZ_KINDS } from './blocks-viz.mjs';
+import { mediaHtml, imagesBlock, imageSize } from './attachments.mjs';
+import { sanitizeHtml, SANITIZE_MARK, SANITIZE_END } from './sanitize.mjs';
 import { lineSvg, lineLegend, sparkline, renderProgress, renderCompare, renderChecklist, renderGraph, resetChecklistCount } from './blocks-extra.mjs';
 export { renderProgress, renderCompare, renderChecklist, renderGraph, sparkline };
 
@@ -208,7 +210,8 @@ function parseFrontmatter(md) {
 const KINDS = ['kpi', 'chart', 'tldr', 'flow', 'timeline', 'progress', 'compare', 'checklist', 'graph', 'decision', 'glossary', ...VIZ_KINDS];
 // The kind must be the whole fence word (```pie, not ```pie-chart).
 const FENCE_RE = new RegExp('^```(' + KINDS.join('|') + ')(?![\\w-])[^\\n]*\\n([\\s\\S]*?)^```[ \\t]*$', 'gm');
-const BLOCKS_CSS = () => fs.readFileSync(path.join(here, '..', 'templates', 'blocks.css'), 'utf8');
+const IMAGES_RE = /^```images(?![\w-])(?:[ \t]+([\w-]+))?([^\n]*)\n([\s\S]*?)^```[ \t]*$/gm;
+const BLOCKS_CSS =() => fs.readFileSync(path.join(here, '..', 'templates', 'blocks.css'), 'utf8');
 
 export function renderBody(md, opts = {}) {
   resetChecklistCount();
@@ -216,9 +219,20 @@ export function renderBody(md, opts = {}) {
   const blocks = [], errors = [];
   let glossary = [];
   const renderers = { kpi: renderKpi, chart: renderChart, flow: renderFlow, timeline: renderTimeline, progress: renderProgress, compare: renderCompare, checklist: renderChecklist, graph: renderGraph, decision: renderDecision, glossary: renderGlossary, ...vizRenderers };
+  // (image layouts) ```images pair|gallery|collapsed: plain Markdown images inside (scripts/attachments.mjs)
+  md = md.replace(IMAGES_RE, (all, layout, title, src, offset) => {
+    let html;
+    try { html = sanitizeHtml(imagesBlock(layout || '', (title || '').trim(), src)); } catch (e) {
+      errors.push({ kind: 'images', line: md.slice(0, offset).split('\n').length, msg: e.message, example: '' });
+      html = `<div class="block-err">Could not render this images block: ${esc(e.message)}</div>`;
+    }
+    blocks.push(html);
+    // keep the line count, so later block errors still name the right line
+    return `\n\n<div data-block="${blocks.length - 1}"></div>\n\n${'\n'.repeat(Math.max(0, all.split('\n').length - 5))}`;
+  });
   const pre = md.replace(FENCE_RE, (all, kind, src, offset) => {
     let html;
-    if (kind === 'tldr') html = `<aside class="tldr"><div class="tldr-h">TL;DR</div>${marked.parse(src)}</aside>`;
+    if (kind === 'tldr') html = `<aside class="tldr"><div class="tldr-h">TL;DR</div>${sanitizeHtml(marked.parse(src))}</aside>`;
     else {
       try {
         let json;
@@ -235,9 +249,11 @@ export function renderBody(md, opts = {}) {
     blocks.push(html);
     return `\n\n<div data-block="${blocks.length - 1}"></div>\n\n`;
   });
-  let html = marked.parse(pre, { gfm: true });
+  // raw HTML in report.md goes through the allow-list; the kit's own blocks are swapped in after it
+  let html = sanitizeHtml(marked.parse(pre, { gfm: true }), { placeholders: true });
   html = html.replace(/<div data-block="(\d+)"><\/div>/g, (_, i) => blocks[+i]);
   html = applyCallouts(html);
+  html = mediaHtml(html); // attachments: report media (video player, captioned images)
   html = linkPaths(html, opts.repoRoot === undefined ? findRepoRoot() : opts.repoRoot);
 
   // headings: stable ids ({#custom} wins), deduped
@@ -287,19 +303,33 @@ function stampLine(st, now) {
   if (st && st.follows) parts.push(`follows: <a href="/#${esc(st.follows.id)}" target="_top">${esc(st.follows.title)}</a>`);
   return parts.join(' · ');
 }
+// The report page template is a small shell (templates/report.html) plus its CSS and JS in
+// templates/report/*. Each `<!-- include report/x -->` line is replaced by that file's text, in order.
+const TEMPLATES = path.join(here, '..', 'templates');
+export function expandTemplate(tpl) {
+  // (no-dialogs) also the shared inline confirm / toast, templates/inline-ui.js, used by the hub too
+  return tpl.replace(/^<!-- include (report\/[\w.-]+|inline-ui\.js) -->\n/gm, (_, f) => fs.readFileSync(path.join(TEMPLATES, f), 'utf8'));
+}
+// The full report template (shell + parts), as one string.
+export function reportTemplate() { return expandTemplate(fs.readFileSync(path.join(TEMPLATES, 'report.html'), 'utf8')); }
+// Every file the report template is built from (for build ids and design-change watching).
+export function reportTemplateFiles() {
+  return [path.join(TEMPLATES, 'report.html'), path.join(TEMPLATES, 'inline-ui.js'), ...fs.readdirSync(path.join(TEMPLATES, 'report')).sort().map((f) => path.join(TEMPLATES, 'report', f))];
+}
 export function renderReport(md, { now = new Date(), template, strict = false, stamp = null, since = '', repoRoot, inline = false, displayTitle = '' } = {}) {
   const { meta, body } = parseFrontmatter(md.replace(/\r\n/g, '\n'));
   const { html: bodyHtml, headings, title, errors } = renderBody(body, { repoRoot });
   if (strict && errors.length) throw new BlockError(formatBlockErrors(errors));
   const html = since + bodyHtml;
-  const tpl = template ?? fs.readFileSync(path.join(here, '..', 'templates', 'report.html'), 'utf8');
+  const tpl = expandTemplate(template ?? fs.readFileSync(path.join(here, '..', 'templates', 'report.html'), 'utf8'));
   const anchorSrc = fs.readFileSync(path.join(here, 'anchor.mjs'), 'utf8').replace(/^export /gm, '');
   const t = displayTitle || meta.title || title || 'Report';
   const vals = {
     TITLE: esc(t),
     DATE: meta.date ? esc(meta.date) : stampLine(stamp, now),
     OUTLINE: renderOutline(headings),
-    BODY: html,
+    // marks: this page went through the sanitizer; the serve-side CSP only trusts inline scripts outside them
+    BODY: `${SANITIZE_MARK}${html}${SANITIZE_END}`,
     ANCHOR_JS: anchorSrc,
     TZ: JSON.stringify(config.timeZone),
     TZL: JSON.stringify(config.tzLabel ? ' ' + config.tzLabel : ''),
@@ -308,14 +338,30 @@ export function renderReport(md, { now = new Date(), template, strict = false, s
   const out = tpl.replace(/\{\{(TITLE|DATE|OUTLINE|BODY|ANCHOR_JS|TZ|TZL)\}\}/g, (_, k) => vals[k]);
   // Extra block styles live in templates/blocks.css (the template stays untouched).
   const styled = /figure class="chart chart-/.test(html) ? out.replace('</head>', () => `<style id="blocks-css">${BLOCKS_CSS()}</style>\n</head>`) : out;
-  return libs ? styled.replace('</body>', () => libs + '\n</body>') : styled;
+  return libs ? styled.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => libs + '\n</body>') /* the LAST one: a page script may hold that text */ : styled;
 }
 
 // ---------- prose lint ----------
 // Warn on long text outside <details>: paragraphs > 40 words, sentences > 20 words, bullets > 25 words.
-export function lintReport(md) {
+// (image layouts) opts.dir = the folder the image paths are relative to; with it the lint reads each image's size.
+export function lintReport(md, opts = {}) {
   const lines = md.replace(/\r\n/g, '\n').split('\n');
   const out = [];
+  // images: a run of image-only lines (blank lines between them allowed), outside fences and <details>
+  let run = [];
+  const IMG_LINE = /^(?:!\[[^\]]*\]\([^)\s]+(?:\s+"[^"]*")?\)\s*)+$/;
+  const endRun = () => {
+    const n = run.reduce((a, r) => a + r.srcs.length, 0);
+    if (n >= 4) out.push({ line: run[0].line, msg: `${n} images in a row: put them in an \`\`\`images gallery block (or \`\`\`images collapsed)` });
+    for (const r of run) {
+      if (r.srcs.length !== 1 || !r.alone || !opts.dir || /^(https?:|data:)/.test(r.srcs[0])) continue;
+      let size = null; try { size = imageSize(path.resolve(opts.dir, decodeURIComponent(r.srcs[0]))); } catch {}
+      if (!size || !size.w || !size.h) continue;
+      const tall = size.h / size.w > 1.25, narrow = size.w < 480;
+      if (tall || narrow) out.push({ line: r.line, msg: `image is ${tall ? 'tall' : 'narrow'} (${size.w}x${size.h}) but sits alone at full width: put it in a table cell, a sentence, or an \`\`\`images pair / gallery block` });
+    }
+    run = [];
+  };
   let inFence = false, depth = 0, para = [], paraStart = 0;
   const words = (s) => s.replace(/`[^`]*`/g, 'x').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').split(/\s+/).filter(Boolean).length;
   const sentences = (s) => s.replace(/`[^`]*`/g, 'x').split(/(?<=[.!?])\s+(?=[A-Z0-9*"(])/);
@@ -328,6 +374,13 @@ export function lintReport(md) {
   const flush = () => { if (para.length) check(para.join(' '), paraStart, 'paragraph'); para = []; };
   lines.forEach((raw, i) => {
     const l = raw.trim(), n = i + 1;
+    const imgLine = !inFence && depth === 0 && IMG_LINE.test(l);
+    if (l && !imgLine) endRun();
+    if (imgLine) {
+      flush();
+      run.push({ line: n, srcs: [...l.matchAll(/\]\(([^)\s]+)/g)].map((m) => m[1]), alone: !(lines[i - 1] || '').trim() && !(lines[i + 1] || '').trim() });
+      return;
+    }
     if (/^```/.test(l)) { flush(); inFence = !inFence; return; }
     if (inFence) return;
     depth += (l.match(/<details/g) || []).length;
@@ -340,5 +393,26 @@ export function lintReport(md) {
     para.push(l);
   });
   flush();
+  endRun();
+  out.push(...lintTableCells(lines));
+  return out.sort((a, b) => a.line - b.line);
+}
+
+// Every table row must have as many cells as its header (a row that used "·" instead of "|"
+// once pushed screenshots into the Status column). Outside fences only.
+function lintTableCells(lines) {
+  const out = [];
+  const cells = (l) => l.replace(/\\\|/g, 'x').replace(/`[^`]*`/g, 'x').replace(/^\|/, '').replace(/\|$/, '').split('|').length;
+  const SEP = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
+  let inFence = false, head = 0;
+  lines.forEach((raw, i) => {
+    const l = raw.trim();
+    if (/^```/.test(l)) { inFence = !inFence; head = 0; return; }
+    if (inFence || !l.startsWith('|')) { head = 0; return; }
+    if (!head) { if (SEP.test((lines[i + 1] || '').trim())) head = cells(l); return; }
+    if (SEP.test(l)) return;
+    const n = cells(l);
+    if (n < head) out.push({ line: i + 1, msg: `table row has ${n} cells but the header has ${head}: use "|" between every cell (escape a literal one as \\|)` });
+  });
   return out;
 }

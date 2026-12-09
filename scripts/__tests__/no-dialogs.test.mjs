@@ -8,9 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..');
-// TEMPORARY ratchet: report.html keeps its calls until the report split merges (the code moves to templates/report/).
-// Lower it only; 0 = no exception.
-const ALLOW = { 'templates/report.html': 8 };
+// No exceptions: every file is at 0. Keep it that way (add a file here only with a reason, and lower it only).
+const ALLOW = {};
 
 // window.confirm( / win.prompt( / globalThis.alert( ... or a bare confirm( that is not a method (x.confirm) or a name part
 const RE = /(?:\b(?:window|win|globalThis|self|top|parent)\s*\.\s*(?:alert|confirm|prompt)\s*\()|(?:(?<![\w$.])(?:alert|confirm|prompt)\s*\()/g;

@@ -1,0 +1,24 @@
+/* ---- Stepper: one shared component for stepping through items (comments, highlights, decisions; the hub Inbox can copy it).
+   Markup (copy as is; ids optional):
+     <span class="stepper" role="group" aria-label="Step through …">
+       <button class="st-btn" type="button" aria-label="Previous …"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg></button>
+       <button class="st-btn" type="button" aria-label="Next …"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
+       <span class="st-count">0 / 11</span>
+     </span>
+   The buttons are NOT disabled at the ends: the driver wraps around (Next on the last item -> first, Previous on the first -> last).
+   Use the `disabled` attribute only when the list is empty. 28px squares on an 8px grid, subtle fill, quiet chevrons,
+   hover lifts the fill, press darkens it, keyboard focus gets a ring, motion respects reduced-motion. ---- */
+.stepper{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.stepper .st-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border:0;border-radius:8px;background:var(--st-bg);color:var(--st-fg);cursor:pointer;transition:background .15s ease,color .15s ease,transform .12s ease}
+.stepper .st-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.stepper .st-btn:hover:not(:disabled){background:var(--st-bg-hover);color:var(--st-fg-hover)}
+.stepper .st-btn:active:not(:disabled){background:var(--st-bg-press);transform:translateY(.5px)}
+.stepper .st-btn:focus{outline:none}.stepper .st-btn:focus-visible{outline:2px solid var(--facc,var(--acc));outline-offset:2px}
+.stepper .st-btn:disabled{opacity:.38;cursor:default}
+.stepper .st-count{min-width:42px;margin-left:4px;font-size:12px;color:var(--mut)}
+:root{--st-bg:rgba(0,0,0,.05);--st-bg-hover:rgba(0,0,0,.09);--st-bg-press:rgba(0,0,0,.14);--st-fg:#8a8794;--st-fg-hover:var(--fg)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--st-bg:rgba(255,255,255,.07);--st-bg-hover:rgba(255,255,255,.12);--st-bg-press:rgba(255,255,255,.17);--st-fg:#9c99a6}}
+:root[data-theme="dark"]{--st-bg:rgba(255,255,255,.07);--st-bg-hover:rgba(255,255,255,.12);--st-bg-press:rgba(255,255,255,.17);--st-fg:#9c99a6}
+@media (prefers-reduced-motion:reduce){.stepper .st-btn{transition:none}}
+/* in the comments bar: the generic small-button rules must not resize it */
+.mhead .stepper .st-btn{min-width:28px;min-height:28px;border-radius:8px}.mhead .stepper .st-btn:hover:not(:disabled){background:var(--st-bg-hover)}

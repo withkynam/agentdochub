@@ -16,6 +16,11 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { paths, loadHub, topKeys } from './hub-store.mjs';
 import { VENDOR, vendorPath } from './viz.mjs';
+import { writeIcons } from './favicon.mjs';
+import crypto from 'node:crypto';
+import { scriptHashes, reportCsp, SANITIZE_MARK } from './sanitize.mjs';
+import { renderHtml } from './render-store.mjs';
+import { sendable } from './comments-core.mjs';
 import { reportPage, shellIndex, shellReport, tabList, page } from './site-core.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -61,7 +66,7 @@ export const modeWhy = (m, shellRepo) => (m === 'public'
 
 function indexPage(dir, live, repo) {
   const h = loadHub(dir);
-  const counts = Object.fromEntries(live.map((r) => [r.id, (readJson(path.join(paths(dir).report(r.id), 'comments.json'), { threads: [] }).threads || []).filter((t) => t.status === 'open').length]));
+  const counts = Object.fromEntries(live.map((r) => [r.id, (readJson(path.join(paths(dir).report(r.id), 'comments.json'), { threads: [] }).threads || []).filter((t) => t.status === 'open' && sendable(t)).length])); // an update note nobody replied to is not counted per report
   return page('Reports', `<main><h1>Reports</h1>${tabList(h, live, (id) => `r/${id}/`, counts)}<p>${esc(repo || '')} · built ${esc(new Date().toISOString().slice(0, 16).replace('T', ' '))} UTC</p></main>`);
 }
 
@@ -74,6 +79,7 @@ export async function buildSite(dir, out, { repo = repoSlug(dir), branch = 'main
   for (const v of VENDOR) if (fs.existsSync(vendorPath(v))) fs.copyFileSync(vendorPath(v), path.join(out, 'vendor', v));
   fs.writeFileSync(path.join(out, 'team.json'), JSON.stringify({ repo, branch }));
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
+  writeIcons(out); // tab icon + home-screen icon for the index and the private shell pages
   if (mode !== 'public') {
     fs.writeFileSync(path.join(out, 'index.html'), shellIndex());
     fs.writeFileSync(path.join(out, 'r.html'), shellReport());
@@ -84,12 +90,19 @@ export async function buildSite(dir, out, { repo = repoSlug(dir), branch = 'main
   const built = [];
   for (const r of live) {
     const d = paths(dir).report(r.id);
-    if (!fs.existsSync(path.join(d, 'report.html')) && fs.existsSync(path.join(d, 'report.md'))) { const { renderInto } = await import('./hub.mjs'); renderInto(dir, r.id); }
-    if (!fs.existsSync(path.join(d, 'report.html'))) continue;
+    // publish only a page rendered HERE from report.md through the sanitizer; a report.html file is never trusted
+    // (a teammate's commit or an older kit). A report that cannot render is left out, never published as-is.
+    let html;
+    try { html = renderHtml(dir, r.id); } catch (e) { console.warn(`pages: skip ${r.id}: ${String(e.message).split('\n')[0]}`); continue; }
     const od = path.join(out, 'r', r.id);
     fs.mkdirSync(od, { recursive: true });
-    fs.writeFileSync(path.join(od, 'index.html'), reportPage(fs.readFileSync(path.join(d, 'report.html'), 'utf8'), { id: r.id, repo, branch }));
-    if (fs.existsSync(path.join(d, 'assets'))) fs.cpSync(path.join(d, 'assets'), path.join(od, 'assets'), { recursive: true });
+    const built1 = reportPage(html, { id: r.id, repo, branch });
+    // GitHub Pages sends no headers: the same CSP as the hub goes in a meta tag, hashing the scripts of this page
+    // we just built ourselves (the sanitized body holds none)
+    const csp = reportCsp(scriptHashes(built1, crypto.createHash), { connect: 'https://api.github.com' });
+    fs.writeFileSync(path.join(od, 'index.html'), built1.replace(/<head>/i, () => `<head><meta http-equiv="Content-Security-Policy" content="${csp.replace(/; frame-ancestors[^;]*/, '').replace(/"/g, '&quot;')}">`));
+    writeIcons(od, r); // the report's own emoji / colour icon, else the logo
+    if (fs.existsSync(path.join(d, 'assets'))) fs.cpSync(path.join(d, 'assets'), path.join(od, 'assets'), { recursive: true, filter: (s) => !fs.lstatSync(s).isSymbolicLink() }); // never publish a symlink
     const data = {};
     for (const k of KINDS) data[k] = readJson(path.join(d, `${k}.json`), k === 'comments' ? { threads: [] } : k === 'highlights' ? { highlights: [] } : { lists: {}, decisions: {} });
     fs.writeFileSync(path.join(out, 'data', `${r.id}.json`), JSON.stringify(data));

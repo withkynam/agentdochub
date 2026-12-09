@@ -1,0 +1,10 @@
+/* lane 6: composer autocomplete groups + chips (sessions, people, files, skills) */
+#mentbox .mg{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);padding:8px 10px 2px}
+#mentbox .mo.k-file em{font-weight:600}#mentbox .mo.k-file span{direction:rtl;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto}
+#mentbox .mo.k-skill b{color:var(--acc);flex:none}#mentbox .mo.k-skill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#mentbox .pav{flex:none;width:20px;height:20px;border-radius:50%;background:var(--dir);overflow:hidden}#mentbox .pav img{width:100%;height:100%;object-fit:cover}
+@media (max-width:600px){#mentbox .mo{min-height:44px}}
+a.mention.mpath{text-decoration:none;cursor:pointer}a.mention.mpath:hover{text-decoration:underline} /* not "mfile": that is the attachment card (media.css) */
+.mention{white-space:nowrap} /* a chip never breaks at its hyphen */
+.mention.mpath{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom} /* a very long file name is cut with … instead of pushing the card wider */
+.mention.mskill{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
